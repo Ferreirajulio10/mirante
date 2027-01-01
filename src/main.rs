@@ -1,0 +1,135 @@
+mod config;
+mod probe;
+mod term;
+mod themes;
+mod web;
+
+use axum::routing::get;
+use axum::{middleware, Router};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use config::Config;
+use probe::StatusStore;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub cfg: Arc<Config>,
+    pub status: StatusStore,
+}
+
+fn usage() {
+    println!(
+        "mirante {}\n\nUso: mirante [--config ARQUIVO] [--bind ENDEREÇO]\n\n  --config ARQUIVO  caminho do mirante.toml (padrão: ./mirante.toml ou $MIRANTE_CONFIG)\n  --bind ENDEREÇO    sobrescreve server.bind (ex.: 127.0.0.1:8123)\n  --version          mostra a versão\n\nLicença: GPL-3.0-or-later",
+        env!("CARGO_PKG_VERSION")
+    );
+}
+
+#[tokio::main]
+async fn main() {
+    let mut config_path: Option<PathBuf> = None;
+    let mut bind_override: Option<String> = None;
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "-h" | "--help" => {
+                usage();
+                return;
+            }
+            "-V" | "--version" => {
+                println!("mirante {}", env!("CARGO_PKG_VERSION"));
+                return;
+            }
+            "-c" | "--config" => match args.next() {
+                Some(p) => config_path = Some(PathBuf::from(p)),
+                None => {
+                    eprintln!("--config exige um caminho");
+                    std::process::exit(2);
+                }
+            },
+            "--bind" => match args.next() {
+                Some(b) => bind_override = Some(b),
+                None => {
+                    eprintln!("--bind exige um endereço");
+                    std::process::exit(2);
+                }
+            },
+            other => {
+                eprintln!("argumento desconhecido: {other}");
+                usage();
+                std::process::exit(2);
+            }
+        }
+    }
+
+    let mut cfg = match Config::load(config_path.as_deref()) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("erro de configuração: {e}");
+            std::process::exit(1);
+        }
+    };
+    if let Some(b) = bind_override {
+        cfg.server.bind = b;
+    }
+    let bind = cfg.server.bind.clone();
+    let cfg = Arc::new(cfg);
+
+    let status = StatusStore::new(cfg.services.len());
+    probe::spawn_probe(cfg.services.clone(), cfg.server.probe_secs, status.clone());
+
+    let state = AppState {
+        cfg: cfg.clone(),
+        status,
+    };
+
+    let app = Router::new()
+        .route("/", get(web::dashboard))
+        .route("/terminal", get(web::terminal_page))
+        .route("/api/status", get(web::api_status))
+        .route("/healthz", get(web::healthz))
+        .route("/static/{*path}", get(web::static_file))
+        .route("/ws/term", get(term::ws_handler))
+        .layer(middleware::from_fn_with_state(state.clone(), web::auth_mw))
+        .with_state(state);
+
+    let listener = match tokio::net::TcpListener::bind(&bind).await {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("não consegui escutar em {bind}: {e}");
+            std::process::exit(1);
+        }
+    };
+    eprintln!(
+        "mirante {} em http://{bind} ({} serviço(s), tema padrão: {})",
+        env!("CARGO_PKG_VERSION"),
+        cfg.services.len(),
+        cfg.server.theme
+    );
+
+    let shutdown = async {
+        let ctrl_c = tokio::signal::ctrl_c();
+        #[cfg(unix)]
+        {
+            let mut term =
+                tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+                    .expect("signal handler");
+            tokio::select! {
+                _ = ctrl_c => {},
+                _ = term.recv() => {},
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = ctrl_c.await;
+        }
+    };
+
+    if let Err(e) = axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown)
+        .await
+    {
+        eprintln!("erro no servidor: {e}");
+        std::process::exit(1);
+    }
+}

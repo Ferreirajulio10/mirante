@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="{{THEME}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<link rel="stylesheet" href="/static/app.css">
+<script>
+(function(){ try { var t = localStorage.getItem('mirante-theme'); if (t) document.documentElement.dataset.theme = t; } catch(e){} })();
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">◈</span><h1>{{TITLE}}</h1></div>
+  <div class="tools">
+    <a class="btn" href="{{TERMINAL}}">Terminal</a>
+    <div class="swatches" role="group" aria-label="Tema">{{SWATCHES}}</div>
+  </div>
+</header>
+<main class="grid">{{SERVICES}}</main>
+<footer class="foot">mirante {{VERSION}} · GPL-3.0-or-later</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

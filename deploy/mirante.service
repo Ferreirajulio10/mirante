@@ -1,0 +1,16 @@
+[Unit]
+Description=mirante — painel de serviços e terminal web
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/mirante --config %h/.config/mirante/mirante.toml
+Restart=on-failure
+RestartSec=3
+# isolamento básico
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target

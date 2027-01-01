@@ -1,0 +1,30 @@
+# Exemplo de configuração do mirante.
+# Copie para mirante.toml (ou aponte com --config / MIRANTE_CONFIG) e ajuste.
+
+[server]
+bind = "127.0.0.1:8123"
+title = "homelab"
+theme = "meia-noite"     # meia-noite | papel | aurora | brasa | cinza
+probe_secs = 15
+
+[auth]
+# Descomente para exigir login (Basic Auth). Sem isso, confie na fronteira do
+# Tailscale: escute só em 127.0.0.1 e exponha via `tailscale serve`.
+# user = "julio"
+# password = "troque-esta-senha"
+
+[terminal]
+# shell = "/bin/bash"
+# cwd = "/home/julio"
+
+[[services]]
+name = "Hermes"
+url = "https://homelab.tail307d8f.ts.net"
+description = "Agente e webapp"
+icon = "◈"
+
+[[services]]
+name = "Terminal"
+url = "/terminal"
+description = "Shell web"
+icon = ">_"
