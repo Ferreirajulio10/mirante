@@ -12,11 +12,6 @@
   src: url('/static/vendor/fonts/dotgothic16.ttf') format('truetype');
   font-display: swap;
 }
-@font-face {
-  font-family: 'Terminess';
-  src: url('/static/vendor/fonts/terminess.ttf') format('truetype');
-  font-display: swap;
-}
 
 :root {
   --display: 'Tiny5', 'Courier New', monospace;
