@@ -1,5 +1,7 @@
 mod config;
+mod icons;
 mod probe;
+mod sysinfo;
 mod term;
 mod themes;
 mod web;
@@ -11,11 +13,13 @@ use std::sync::Arc;
 
 use config::Config;
 use probe::StatusStore;
+use sysinfo::SysStore;
 
 #[derive(Clone)]
 pub struct AppState {
     pub cfg: Arc<Config>,
     pub status: StatusStore,
+    pub sys: SysStore,
 }
 
 fn usage() {
@@ -77,16 +81,20 @@ async fn main() {
 
     let status = StatusStore::new(cfg.services.len());
     probe::spawn_probe(cfg.services.clone(), cfg.server.probe_secs, status.clone());
+    let sys = SysStore::new();
+    sysinfo::spawn_sampler(sys.clone(), 3);
 
     let state = AppState {
         cfg: cfg.clone(),
         status,
+        sys,
     };
 
     let app = Router::new()
         .route("/", get(web::dashboard))
         .route("/terminal", get(web::terminal_page))
         .route("/api/status", get(web::api_status))
+        .route("/api/sys", get(web::api_sys))
         .route("/healthz", get(web::healthz))
         .route("/static/{*path}", get(web::static_file))
         .route("/ws/term", get(term::ws_handler))

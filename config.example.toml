@@ -4,7 +4,7 @@
 [server]
 bind = "127.0.0.1:8123"
 title = "homelab"
-theme = "meia-noite"     # meia-noite | papel | aurora | brasa | cinza
+theme = "yami"           # yami | ambar | verde | azul | violeta | papel
 probe_secs = 15
 
 [auth]
@@ -21,10 +21,10 @@ probe_secs = 15
 name = "Hermes"
 url = "https://homelab.tail307d8f.ts.net"
 description = "Agente e webapp"
-icon = "◈"
+icon = "diamond"
 
 [[services]]
 name = "Terminal"
 url = "/terminal"
 description = "Shell web"
-icon = ">_"
+icon = "terminal"

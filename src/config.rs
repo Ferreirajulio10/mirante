@@ -62,7 +62,7 @@ fn default_title() -> String {
     "homelab".into()
 }
 fn default_theme() -> String {
-    "meia-noite".into()
+    "yami".into()
 }
 fn default_probe_secs() -> u64 {
     15

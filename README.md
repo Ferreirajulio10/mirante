@@ -7,6 +7,12 @@ terminal no navegador (PTY + WebSocket + xterm.js).
 Nascido para substituir, no homelab do Júlio, a dupla **Homepage** (dashboard) +
 **ttyd** (terminal web) por um serviço só, pequeno e com temas.
 
+Visual pixelado monocromático inspirado no [yami](https://github.com/Trendorin/yami)
+(MIT, Trendorin): paleta grafite + uma cor de acento, cantos retos, sombras duras
+e fontes pixel (Tiny5 e DotGothic16, OFL 1.1 — em `static/vendor/fonts/`). A
+homepage também mostra informações do sistema (CPU, memória, disco, carga,
+uptime) lidas de `/proc` e `statvfs`.
+
 ## Estado
 
 MVP (v0.1.0): painel, terminal, temas, verificação de status por TCP, Basic
@@ -40,18 +46,22 @@ Opções: `--config ARQUIVO`, `--bind ENDEREÇO`, `--version`, `--help`.
 ### Configuração (`mirante.toml`)
 
 - `[server]` — `bind` (padrão `127.0.0.1:8123`), `title`, `theme`
-  (`meia-noite` | `papel` | `aurora` | `brasa` | `cinza`), `probe_secs`.
+  (`yami` | `ambar` | `verde` | `azul` | `violeta` | `papel`), `probe_secs`.
 - `[auth]` — `user`/`password` para Basic Auth. Opcional: sem isso, escute só em
   `127.0.0.1` e exponha pela fronteira do Tailscale.
 - `[terminal]` — `shell` (padrão `$SHELL`) e `cwd` (padrão `$HOME`).
-- `[[services]]` — `name`, `url`, `description`, `icon`. URLs relativas (ex.:
-  `/terminal`) não são sondadas.
+- `[[services]]` — `name`, `url`, `description`, `icon` (nome de um ícone pixel:
+  `diamond`, `gear`, `terminal`, `server`, `globe`, `cpu`, `disk`, `folder`,
+  `shield`, `link`, `bolt`, `monitor`; qualquer outro texto vira inicial),
+  `group` (seção; padrão `Serviços`). URLs relativas (ex.: `/terminal`) não são
+  sondadas. `?theme=<id>` na URL testa um tema sem mexer no padrão.
 
 ### Temas
 
-Cinco temas embutidos (`static/app.css`): meia-noite, papel, aurora, brasa e
-cinza. O seletor fica no topo do painel; a escolha vai para o `localStorage` do
-navegador e o padrão vem de `server.theme`.
+Seis temas embutidos (`static/app.css`), todos sobre o mesmo grafite: `yami`
+(vermelho), `ambar`, `verde`, `azul`, `violeta` e `papel` (claro). O seletor
+fica no topo do painel; a escolha vai para o `localStorage` do navegador e o
+padrão vem de `server.theme`.
 
 ## Deploy (systemd do usuário + Tailscale)
 
@@ -76,4 +86,7 @@ tailscale serve --bg --https=8123 http://127.0.0.1:8123
 - `src/web.rs` — páginas (HTML embutido via `include_str!`), arquivos estáticos,
   Basic Auth e `/healthz`.
 - `src/themes.rs` — lista de temas.
+- `src/sysinfo.rs` — amostra CPU, memória, disco, carga e uptime (via `/proc` e
+  `statvfs`), expostos em `/api/sys`.
+- `src/icons.rs` — ícones pixel art 16×16 em SVG inline.
 - `static/` — HTML, CSS (temas), JS e o xterm.js vendorizado.

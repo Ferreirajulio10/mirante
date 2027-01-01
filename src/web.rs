@@ -14,6 +14,8 @@ const APP_JS: &str = include_str!("../static/app.js");
 const XTERM_JS: &str = include_str!("../static/vendor/xterm.js");
 const XTERM_CSS: &str = include_str!("../static/vendor/xterm.css");
 const FIT_JS: &str = include_str!("../static/vendor/addon-fit.js");
+const FONT_TINY5: &[u8] = include_bytes!("../static/vendor/fonts/tiny5.ttf");
+const FONT_DOTGOTHIC: &[u8] = include_bytes!("../static/vendor/fonts/dotgothic16.ttf");
 
 pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
     let cfg = &st.cfg;
@@ -34,14 +36,28 @@ pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
         groups.entry(g).or_default().push((i, svc));
     }
 
-    let mut sections = String::new();
+    let mut sections = format!(
+        r#"<section class="group"><h2>Sistema</h2><div class="stats">
+  <div class="stat"><span class="stat-label">cpu</span><span class="stat-value" id="sys-cpu">–</span><span class="stat-sub" id="sys-cores"></span></div>
+  <div class="stat"><span class="stat-label">memória</span><span class="stat-value" id="sys-mem">–</span><span class="stat-sub" id="sys-mem-sub"></span></div>
+  <div class="stat"><span class="stat-label">disco</span><span class="stat-value" id="sys-disk">–</span><span class="stat-sub" id="sys-disk-sub"></span></div>
+  <div class="stat"><span class="stat-label">carga</span><span class="stat-value" id="sys-load">–</span><span class="stat-sub">1 min</span></div>
+  <div class="stat"><span class="stat-label">uptime</span><span class="stat-value" id="sys-uptime">–</span><span class="stat-sub" id="sys-host"></span></div>
+</div></section>"#
+    );
     for g in &order {
         let mut cards = String::new();
         for (i, svc) in groups.get(g).map(|v| v.as_slice()).unwrap_or(&[]) {
-            let icon = svc
-                .icon
-                .clone()
-                .unwrap_or_else(|| svc.name.chars().next().unwrap_or('?').to_uppercase().to_string());
+            let icon_html = match svc.icon.as_deref().and_then(crate::icons::svg) {
+                Some(svg) => svg,
+                None => {
+                    let letter = svc
+                        .icon
+                        .clone()
+                        .unwrap_or_else(|| svc.name.chars().next().unwrap_or('?').to_uppercase().to_string());
+                    format!(r#"<span class="glyph">{}</span>"#, esc(&letter))
+                }
+            };
             cards.push_str(&format!(
                 r#"<a class="card" href="{url}" target="_blank" rel="noopener">
   <span class="badge">{icon}</span>
@@ -49,7 +65,7 @@ pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
   <span class="dot" id="dot-{i}" title="verificando…"></span>
 </a>"#,
                 url = esc(&svc.url),
-                icon = esc(&icon),
+                icon = icon_html,
                 name = esc(&svc.name),
                 desc = esc(&svc.description),
                 i = i
@@ -77,7 +93,7 @@ pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
     let theme = if crate::themes::is_valid(&cfg.server.theme) {
         cfg.server.theme.clone()
     } else {
-        "meia-noite".to_string()
+        "yami".to_string()
     };
 
     let html = DASHBOARD_HTML
@@ -101,26 +117,29 @@ pub async fn api_status(State(st): State<AppState>) -> impl IntoResponse {
     Json(st.status.snapshot())
 }
 
+pub async fn api_sys(State(st): State<AppState>) -> impl IntoResponse {
+    Json(st.sys.snapshot())
+}
+
 pub async fn healthz() -> &'static str {
     "ok"
 }
 
 pub async fn static_file(Path(path): Path<String>) -> Response {
-    let (body, ct) = match path.as_str() {
-        "app.css" => (APP_CSS, "text/css; charset=utf-8"),
-        "app.js" => (APP_JS, "text/javascript; charset=utf-8"),
-        "vendor/xterm.js" => (XTERM_JS, "text/javascript; charset=utf-8"),
-        "vendor/xterm.css" => (XTERM_CSS, "text/css; charset=utf-8"),
-        "vendor/addon-fit.js" => (FIT_JS, "text/javascript; charset=utf-8"),
+    let (body, ct): (&'static [u8], &'static str) = match path.as_str() {
+        "app.css" => (APP_CSS.as_bytes(), "text/css; charset=utf-8"),
+        "app.js" => (APP_JS.as_bytes(), "text/javascript; charset=utf-8"),
+        "vendor/xterm.js" => (XTERM_JS.as_bytes(), "text/javascript; charset=utf-8"),
+        "vendor/xterm.css" => (XTERM_CSS.as_bytes(), "text/css; charset=utf-8"),
+        "vendor/addon-fit.js" => (FIT_JS.as_bytes(), "text/javascript; charset=utf-8"),
+        "vendor/fonts/tiny5.ttf" => (FONT_TINY5, "font/ttf"),
+        "vendor/fonts/dotgothic16.ttf" => (FONT_DOTGOTHIC, "font/ttf"),
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
     (
         [
             (header::CONTENT_TYPE, HeaderValue::from_static(ct)),
-            (
-                header::CACHE_CONTROL,
-                HeaderValue::from_static("public, max-age=3600"),
-            ),
+            (header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=3600")),
         ],
         body,
     )

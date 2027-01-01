@@ -14,6 +14,46 @@
   });
   applyTheme(root.dataset.theme);
 
+  function setText(id, text) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = text;
+  }
+
+  function gb(kb) {
+    return (kb / 1024 / 1024).toFixed(1) + ' GB';
+  }
+
+  function uptime(s) {
+    var d = Math.floor(s / 86400);
+    var h = Math.floor((s % 86400) / 3600);
+    var m = Math.floor((s % 3600) / 60);
+    if (d > 0) return d + 'd ' + h + 'h';
+    if (h > 0) return h + 'h ' + m + 'm';
+    return m + 'm';
+  }
+
+  function pollSys() {
+    fetch('/api/sys', { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (s) {
+        if (!s) return;
+        setText('sys-cpu', s.cpu_pct + '%');
+        setText('sys-cores', s.cores + ' núcleos');
+        var memPct = s.mem_total_kb > 0 ? Math.round(s.mem_used_kb / s.mem_total_kb * 100) : 0;
+        setText('sys-mem', memPct + '%');
+        setText('sys-mem-sub', gb(s.mem_used_kb) + ' / ' + gb(s.mem_total_kb));
+        var diskPct = s.disk_total_b > 0 ? Math.round(s.disk_used_b / s.disk_total_b * 100) : 0;
+        setText('sys-disk', diskPct + '%');
+        setText('sys-disk-sub', (s.disk_used_b / 1e9).toFixed(0) + ' / ' + (s.disk_total_b / 1e9).toFixed(0) + ' GB');
+        setText('sys-load', (s.load1 || 0).toFixed(2));
+        setText('sys-uptime', uptime(s.uptime_s || 0));
+        setText('sys-host', s.hostname || '');
+        var hostEl = document.getElementById('sys-host');
+        if (hostEl) hostEl.title = s.kernel || '';
+      })
+      .catch(function () {});
+  }
+
   function poll() {
     fetch('/api/status', { headers: { 'Accept': 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : null; })
@@ -39,6 +79,9 @@
       })
       .catch(function () {});
   }
+
+  pollSys();
+  setInterval(pollSys, 3000);
   poll();
   setInterval(poll, 5000);
 })();
