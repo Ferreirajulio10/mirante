@@ -66,7 +66,7 @@
     series.forEach(function (s) {
       if (!s.data || !s.data.length) return;
       html += '<path d="' + stepPath(s.data, ymax, s.fill) + '" fill="' + (s.fill ? 'var(--accent)' : 'none') +
-        '" fill-opacity="' + (s.fill ? '0.45' : '0') + '" stroke="var(' + s.color + ')" stroke-width="1" stroke-opacity="' + (s.opacity || 1) + '"/>';
+        '" fill-opacity="' + (s.fill ? '0.3' : '0') + '" stroke="var(' + s.color + ')" stroke-width="1" stroke-opacity="' + (s.opacity || 1) + '"/>';
     });
     el.innerHTML = html;
   }
