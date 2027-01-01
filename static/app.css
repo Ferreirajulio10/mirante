@@ -333,18 +333,29 @@ h1 { font-family: var(--display); font-size: 1.3rem; font-weight: 400; letter-sp
 }
 
 /* ---------- página do terminal ---------- */
-.term-wrap { flex: 1; display: flex; padding: 8px 10px 10px; }
-#term {
-  flex: 1;
-  height: calc(100vh - 110px);
-  padding: 8px;
+html:has(body.term-body), body.term-body {
+  height: 100%;
+  overflow: hidden;
+}
+body.term-body { min-height: 0; height: 100vh; height: 100dvh; }
+body.term-body .term-wrap { flex: 1 1 auto; min-height: 0; display: flex; padding: 6px; }
+body.term-body #term {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  padding: 4px;
   background: var(--term-bg);
   border: 1px solid var(--border);
-  overflow: auto;
+  overflow: hidden;
 }
+body.term-body #term .xterm { height: 100%; }
 
 @media (max-width: 560px) {
   .top { padding: 10px 12px; }
+  body.term-body .top { padding: 6px 8px; }
+  body.term-body .term-wrap { padding: 3px; }
+  body.term-body #term { padding: 2px; }
   .group { padding: 8px 12px 4px; }
   .stats { grid-template-columns: 1fr 1fr; gap: 8px; }
   .stat-value { font-size: 1.3rem; }

@@ -127,7 +127,7 @@ pub async fn dashboard(State(st): State<AppState>, Query(q): Query<DashQuery>) -
 pub async fn terminal_page() -> impl IntoResponse {
     (
         [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
-        TERMINAL_HTML,
+        TERMINAL_HTML.replace("{{LOGO}}", &crate::icons::logo_svg("currentColor")),
     )
 }
 

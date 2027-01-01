@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR" data-theme="yami">
+<html lang="pt-BR" data-theme="grafite">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,7 +11,7 @@
 (function(){ try { var t = localStorage.getItem('mirante-theme'); if (t) document.documentElement.dataset.theme = t; } catch(e){} })();
 </script>
 </head>
-<body>
+<body class="term-body">
 <header class="top">
   <div class="brand">{{LOGO}}<h1>Terminal</h1></div>
   <div class="tools"><a class="btn" href="/">← Painel</a></div>
@@ -23,39 +23,56 @@
 (function(){
   var css = getComputedStyle(document.documentElement);
   function v(name, fallback){ var x = css.getPropertyValue(name).trim(); return x || fallback; }
+  function fontSize() { return window.innerWidth < 600 ? 11 : 14; }
   var term = new Terminal({
     cursorBlink: true,
-    fontSize: 14,
+    fontSize: fontSize(),
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
     theme: {
       background: v('--term-bg', '#050404'),
       foreground: v('--term-fg', '#ebe5e4'),
-      cursor: v('--accent', '#c4161c'),
-      selectionBackground: v('--term-sel', 'rgba(196,22,28,.35)')
+      cursor: v('--accent', '#c9c2be'),
+      selectionBackground: v('--term-sel', 'rgba(201,194,190,.30)')
     }
   });
   var fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
   term.open(document.getElementById('term'));
-  fit.fit();
+  function refit() {
+    if (!document.getElementById('term').clientWidth) return;
+    fit.fit();
+    sendResize();
+  }
+  refit();
 
   var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  var ws = new WebSocket(proto + '//' + location.host + '/ws/term?cols=' + term.cols + '&rows=' + term.rows);
-  ws.binaryType = 'arraybuffer';
-
+  var ws;
   function sendResize(){
-    if (ws.readyState === 1) ws.send(JSON.stringify({t:'r', c: term.cols, r: term.rows}));
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({t:'r', c: term.cols, r: term.rows}));
   }
-  ws.onopen = function(){ fit.fit(); sendResize(); term.focus(); };
+  ws = new WebSocket(proto + '//' + location.host + '/ws/term?cols=' + term.cols + '&rows=' + term.rows);
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = function(){ refit(); term.focus(); };
   ws.onmessage = function(ev){
     if (ev.data instanceof ArrayBuffer) term.write(new Uint8Array(ev.data));
     else term.write(ev.data);
   };
   ws.onclose = function(){ term.write('\r\n\x1b[33m[conexão encerrada]\x1b[0m\r\n'); };
   ws.onerror = function(){ term.write('\r\n\x1b[31m[erro na conexão]\x1b[0m\r\n'); };
-  term.onData(function(d){ if (ws.readyState === 1) ws.send(JSON.stringify({t:'i', d: d})); });
+  term.onData(function(d){ if (ws && ws.readyState === 1) ws.send(JSON.stringify({t:'i', d: d})); });
 
-  window.addEventListener('resize', function(){ fit.fit(); sendResize(); });
+  function onViewportChange() {
+    var want = fontSize();
+    if (term.options.fontSize !== want) term.options.fontSize = want;
+    refit();
+  }
+  window.addEventListener('resize', onViewportChange);
+  window.addEventListener('orientationchange', function(){ setTimeout(onViewportChange, 250); });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', function(){ setTimeout(refit, 50); });
+    window.visualViewport.addEventListener('scroll', function(){ setTimeout(refit, 50); });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ setTimeout(onViewportChange, 30); });
   document.getElementById('term').addEventListener('click', function(){ term.focus(); });
 })();
 </script>
