@@ -20,6 +20,27 @@
 }
 
 /* acentos sobre o mesmo grafite (paleta do yami) */
+/* tema padrão: grafite neutro, acento em cinza claro (monocromático) */
+:root[data-theme="grafite"] {
+  --bg: #080707;
+  --panel: #0e0c0c;
+  --surface: #161313;
+  --surface-2: #1f1b1b;
+  --border: #2e2828;
+  --text: #ebe5e4;
+  --muted: #8c8282;
+  --faint: #7d7373;
+  --accent: #c9c2be;
+  --accent-soft: rgba(201, 194, 190, .14);
+  --ok: #78c878;
+  --warn: #ffaa28;
+  --bad: #d9534f;
+  --shadow: #000000;
+  --term-bg: #050404;
+  --term-fg: #ebe5e4;
+  --term-sel: rgba(201, 194, 190, .30);
+}
+
 :root[data-theme="yami"] {
   --bg: #080707;
   --panel: #0e0c0c;
@@ -176,7 +197,8 @@ body {
   max-width: none;
 }
 .brand { display: flex; align-items: center; gap: 10px; }
-.logo { color: var(--accent); font-family: var(--display); font-size: 1.3rem; }
+.logo-svg { color: var(--accent); width: 30px; height: 30px; }
+.brand .logo-svg { display: block; }
 h1 { font-family: var(--display); font-size: 1.3rem; font-weight: 400; letter-spacing: .04em; margin: 0; }
 .tools { display: flex; align-items: center; gap: 14px; }
 
@@ -203,6 +225,7 @@ h1 { font-family: var(--display); font-size: 1.3rem; font-weight: 400; letter-sp
   cursor: pointer;
 }
 .sw[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sw[data-theme="grafite"] { background: #c9c2be; }
 .sw[data-theme="yami"] { background: #c4161c; }
 .sw[data-theme="ambar"] { background: #d18f1a; }
 .sw[data-theme="verde"] { background: #4e9a55; }

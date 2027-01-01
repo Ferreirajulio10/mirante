@@ -119,7 +119,8 @@ pub async fn dashboard(State(st): State<AppState>, Query(q): Query<DashQuery>) -
         .replace("{{SWATCHES}}", &swatches)
         .replace("{{THEME}}", &theme)
         .replace("{{VERSION}}", env!("CARGO_PKG_VERSION"))
-        .replace("{{TERMINAL}}", "/terminal");
+        .replace("{{TERMINAL}}", "/terminal")
+        .replace("{{LOGO}}", &crate::icons::logo_svg("currentColor"));
     ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], html)
 }
 
@@ -140,6 +141,13 @@ pub async fn api_sys(State(st): State<AppState>) -> impl IntoResponse {
 
 pub async fn healthz() -> &'static str {
     "ok"
+}
+
+pub async fn favicon() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "image/svg+xml")],
+        crate::icons::logo_svg("#c9c2be"),
+    )
 }
 
 pub async fn static_file(Path(path): Path<String>) -> Response {

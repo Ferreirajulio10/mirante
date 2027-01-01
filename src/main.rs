@@ -96,6 +96,7 @@ async fn main() {
         .route("/api/status", get(web::api_status))
         .route("/api/sys", get(web::api_sys))
         .route("/healthz", get(web::healthz))
+        .route("/favicon.svg", get(web::favicon))
         .route("/static/{*path}", get(web::static_file))
         .route("/ws/term", get(term::ws_handler))
         .layer(middleware::from_fn_with_state(state.clone(), web::auth_mw))

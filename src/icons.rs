@@ -223,6 +223,10 @@ pub const ICONS: &[(&str, [&str; 16])] = &[
 /// Devolve o SVG do ícone (16×16) ou None se o nome não existir.
 pub fn svg(name: &str) -> Option<String> {
     let rows = ICONS.iter().find(|(n, _)| *n == name)?.1;
+    Some(svg_from_rows(&rows, "currentColor", 16))
+}
+
+fn svg_from_rows(rows: &[&str; 16], fill: &str, px: u32) -> String {
     let mut rects = String::new();
     for (y, row) in rows.iter().enumerate() {
         let b = row.as_bytes();
@@ -244,9 +248,34 @@ pub fn svg(name: &str) -> Option<String> {
             }
         }
     }
-    Some(format!(
-        "<svg class=\"pxicon\" viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" fill=\"currentColor\">{rects}</svg>"
-    ))
+    format!(
+        "<svg class=\"pxicon logo-svg\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" width=\"{px}\" height=\"{px}\" shape-rendering=\"crispEdges\" aria-hidden=\"true\" fill=\"{fill}\">{rects}</svg>"
+    )
+}
+
+
+/// Logo do mirante: um pequeno farol/mirante em pixel art 16×16.
+pub const LOGO: [&str; 16] = [
+    "................",
+    ".......##.......",
+    "......####......",
+    "......#..#......",
+    "##....####....##",
+    ".##...#..#...##.",
+    "..##..####..##..",
+    "......####......",
+    "......####......",
+    "......####......",
+    "......####......",
+    "......####......",
+    ".....##..##.....",
+    ".....##..##.....",
+    "....########....",
+    "................",
+];
+
+pub fn logo_svg(fill: &str) -> String {
+    svg_from_rows(&LOGO, fill, 16)
 }
 
 #[cfg(test)]
