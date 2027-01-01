@@ -35,7 +35,7 @@
   function drawSpark(id, hist) {
     var el = document.getElementById(id);
     if (!el || !hist || !hist.length) return;
-    var W = 80, H = 20, pad = 1;
+    var W = 80, H = 24, pad = 1;
     var off = W - hist.length;
     var y = function (v) { return H - pad - Math.round(v / 100 * (H - 2 * pad)); };
     var d = 'M' + off + ',' + (H - pad);
