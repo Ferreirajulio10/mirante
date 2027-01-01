@@ -36,7 +36,7 @@ pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
         groups.entry(g).or_default().push((i, svc));
     }
 
-    // Dados do sistema: card com valores atuais e gráficos de histórico (1h/12h/24h/1w).
+    // Dados do sistema: valores atuais + 4 gráficos de histórico (cpu, memória, carga, rede).
     let mut sections = String::from(
         r#"<section class="group"><h2>Sistema</h2>
 <div class="syscard">
@@ -45,24 +45,22 @@ pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
     <div class="sys-kv"><span class="k">memória</span><span class="v" id="sys-mem">–</span></div>
     <div class="sys-kv"><span class="k">disco</span><span class="v" id="sys-disk">–</span></div>
     <div class="sys-kv"><span class="k">carga</span><span class="v" id="sys-load">–</span></div>
-    <div class="sys-kv"><span class="k">uptime</span><span class="v" id="sys-uptime">–</span></div>
-    <div class="sys-kv"><span class="k">host</span><span class="v" id="sys-host">–</span></div>
   </div>
-  <div class="ranges" role="group" aria-label="Período do histórico">
-    <button class="rng" data-range="1h">1h</button>
-    <button class="rng" data-range="12h">12h</button>
-    <button class="rng" data-range="24h">24h</button>
-    <button class="rng" data-range="1w">1w</button>
+  <div class="sys-bar">
+    <div class="ranges" role="group" aria-label="Período do histórico">
+      <button class="rng" data-range="1h">1h</button>
+      <button class="rng" data-range="12h">12h</button>
+      <button class="rng" data-range="24h">24h</button>
+      <button class="rng" data-range="1w">1w</button>
+    </div>
+    <span class="sc-foot" id="sys-extra"></span>
   </div>
   <div class="charts">
-    <figure><figcaption>cpu <b id="c-cpu">–</b></figcaption><svg class="chart" id="ch-cpu" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
-    <figure><figcaption>memória <b id="c-mem">–</b></figcaption><svg class="chart" id="ch-mem" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
-    <figure><figcaption>disco <b id="c-disk">–</b></figcaption><svg class="chart" id="ch-disk" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
-    <figure><figcaption>carga (1/5/15) <b id="c-load">–</b></figcaption><svg class="chart" id="ch-load" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
-    <figure><figcaption>rede rx/tx <b id="c-net">–</b></figcaption><svg class="chart" id="ch-net" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
-    <figure><figcaption>disco i/o r/w <b id="c-dio">–</b></figcaption><svg class="chart" id="ch-dio" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
+    <figure><figcaption><span>cpu</span><b id="c-cpu">–</b></figcaption><svg class="chart" id="ch-cpu" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
+    <figure><figcaption><span>memória</span><b id="c-mem">–</b></figcaption><svg class="chart" id="ch-mem" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
+    <figure><figcaption><span>carga</span><b id="c-load">–</b></figcaption><svg class="chart" id="ch-load" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
+    <figure><figcaption><span>rede</span><b id="c-net">–</b></figcaption><svg class="chart" id="ch-net" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
   </div>
-  <div class="sc-foot"><span id="sys-extra"></span></div>
 </div></section>"#,
     );
 
