@@ -1,7 +1,9 @@
 (function () {
   var root = document.documentElement;
 
+  var ALLOWED = ['grafite', 'papel'];
   function applyTheme(name) {
+    if (ALLOWED.indexOf(name) < 0) name = 'grafite';
     root.dataset.theme = name;
     try { localStorage.setItem('mirante-theme', name); } catch (e) {}
     document.querySelectorAll('.sw').forEach(function (b) {

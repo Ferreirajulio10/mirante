@@ -10,9 +10,9 @@
 (function(){
   try {
     var q = new URLSearchParams(location.search).get('theme');
-    if (q) localStorage.setItem('mirante-theme', q);
+    if (q === 'papel' || q === 'grafite') localStorage.setItem('mirante-theme', q);
     var t = localStorage.getItem('mirante-theme');
-    if (t) document.documentElement.dataset.theme = t;
+    if (t === 'papel' || t === 'grafite') document.documentElement.dataset.theme = t;
   } catch(e){}
 })();
 </script>

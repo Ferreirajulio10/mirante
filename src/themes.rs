@@ -2,13 +2,8 @@
 //! verdade para o seletor da interface; as cores ficam em static/app.css.
 
 pub const THEMES: &[(&str, &str)] = &[
-    ("grafite", "Grafite (padrão)"),
-    ("yami", "Yami (vermelho)"),
-    ("ambar", "Âmbar"),
-    ("verde", "Verde"),
-    ("azul", "Azul"),
-    ("violeta", "Violeta"),
-    ("papel", "Papel (claro)"),
+    ("grafite", "Escuro"),
+    ("papel", "Claro"),
 ];
 
 pub fn is_valid(name: &str) -> bool {

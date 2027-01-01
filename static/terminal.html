@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/static/app.css">
 <link rel="stylesheet" href="/static/vendor/xterm.css">
 <script>
-(function(){ try { var t = localStorage.getItem('mirante-theme'); if (t) document.documentElement.dataset.theme = t; } catch(e){} })();
+(function(){ try { var t = localStorage.getItem('mirante-theme'); if (t === 'papel' || t === 'grafite') document.documentElement.dataset.theme = t; } catch(e){} })();
 </script>
 </head>
 <body class="term-body">
