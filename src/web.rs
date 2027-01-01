@@ -134,20 +134,21 @@ pub async fn favicon() -> impl IntoResponse {
 }
 
 pub async fn static_file(Path(path): Path<String>) -> Response {
-    let (body, ct): (&'static [u8], &'static str) = match path.as_str() {
-        "app.css" => (APP_CSS.as_bytes(), "text/css; charset=utf-8"),
-        "app.js" => (APP_JS.as_bytes(), "text/javascript; charset=utf-8"),
-        "vendor/xterm.js" => (XTERM_JS.as_bytes(), "text/javascript; charset=utf-8"),
-        "vendor/xterm.css" => (XTERM_CSS.as_bytes(), "text/css; charset=utf-8"),
-        "vendor/addon-fit.js" => (FIT_JS.as_bytes(), "text/javascript; charset=utf-8"),
-        "vendor/fonts/tiny5.ttf" => (FONT_TINY5, "font/ttf"),
-        "vendor/fonts/dotgothic16.ttf" => (FONT_DOTGOTHIC, "font/ttf"),
+    let (body, ct, cache): (&'static [u8], &'static str, &'static str) = match path.as_str() {
+        // CSS/JS do app: sempre revalidar para mudanças aparecerem sem cache velho
+        "app.css" => (APP_CSS.as_bytes(), "text/css; charset=utf-8", "no-cache"),
+        "app.js" => (APP_JS.as_bytes(), "text/javascript; charset=utf-8", "no-cache"),
+        "vendor/xterm.js" => (XTERM_JS.as_bytes(), "text/javascript; charset=utf-8", "public, max-age=3600"),
+        "vendor/xterm.css" => (XTERM_CSS.as_bytes(), "text/css; charset=utf-8", "public, max-age=3600"),
+        "vendor/addon-fit.js" => (FIT_JS.as_bytes(), "text/javascript; charset=utf-8", "public, max-age=3600"),
+        "vendor/fonts/tiny5.ttf" => (FONT_TINY5, "font/ttf", "public, max-age=3600"),
+        "vendor/fonts/dotgothic16.ttf" => (FONT_DOTGOTHIC, "font/ttf", "public, max-age=3600"),
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
     (
         [
             (header::CONTENT_TYPE, HeaderValue::from_static(ct)),
-            (header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=3600")),
+            (header::CACHE_CONTROL, HeaderValue::from_static(cache)),
         ],
         body,
     )

@@ -165,6 +165,7 @@
 * { box-sizing: border-box; border-radius: 0 !important; }
 html, body { margin: 0; min-height: 100%; }
 body {
+  overflow-x: hidden;
   background: var(--bg);
   color: var(--text);
   font-family: var(--sans);
@@ -352,7 +353,14 @@ body.term-body #term {
 body.term-body #term .xterm { height: 100%; }
 
 @media (max-width: 560px) {
-  .top { padding: 10px 12px; }
+  .top { padding: 10px 12px; gap: 8px; }
+  .brand { gap: 7px; }
+  .logo-svg { width: 24px; height: 24px; }
+  h1 { font-size: 1.05rem; }
+  .tools { gap: 8px; }
+  .btn { padding: 4px 7px; font-size: .68rem; }
+  .swatches { gap: 5px; }
+  .sw { width: 12px; height: 12px; }
   body.term-body .top { padding: 6px 8px; }
   body.term-body .term-wrap { padding: 3px; }
   body.term-body #term { padding: 2px; }
