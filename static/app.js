@@ -36,7 +36,7 @@
     var el = document.getElementById(id);
     if (!el || !hist || !hist.length) return;
     var W = 80, H = 24, pad = 1;
-    var off = W - hist.length;
+    var off = W - hist.length - 1;
     var y = function (v) { return H - pad - Math.round(v / 100 * (H - 2 * pad)); };
     var d = 'M' + off + ',' + (H - pad);
     for (var i = 0; i < hist.length; i++) {
@@ -44,7 +44,7 @@
       d += ' L' + (off + i) + ',' + yy;
       d += ' L' + (off + i + 1) + ',' + yy;
     }
-    d += ' L' + W + ',' + (H - pad) + ' Z';
+    d += ' L' + (W - 1) + ',' + (H - pad) + ' Z';
     el.innerHTML = '<path d="' + d + '" fill="var(--accent)" fill-opacity="0.55" stroke="var(--accent)" stroke-width="1"/>';
   }
 
