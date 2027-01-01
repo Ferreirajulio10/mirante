@@ -1,4 +1,4 @@
-use axum::extract::{Path, Request, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
@@ -17,7 +17,13 @@ const FIT_JS: &str = include_str!("../static/vendor/addon-fit.js");
 const FONT_TINY5: &[u8] = include_bytes!("../static/vendor/fonts/tiny5.ttf");
 const FONT_DOTGOTHIC: &[u8] = include_bytes!("../static/vendor/fonts/dotgothic16.ttf");
 
-pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
+#[derive(serde::Deserialize, Default)]
+pub struct DashQuery {
+    pub theme: Option<String>,
+    pub sys: Option<String>,
+}
+
+pub async fn dashboard(State(st): State<AppState>, Query(q): Query<DashQuery>) -> impl IntoResponse {
     let cfg = &st.cfg;
 
     // Agrupa mantendo a ordem de aparição no config.
@@ -36,15 +42,26 @@ pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
         groups.entry(g).or_default().push((i, svc));
     }
 
-    let mut sections = format!(
-        r#"<section class="group"><h2>Sistema</h2><div class="stats">
-  <div class="stat"><span class="stat-label">cpu</span><span class="stat-value" id="sys-cpu">–</span><span class="stat-sub" id="sys-cores"></span></div>
-  <div class="stat"><span class="stat-label">memória</span><span class="stat-value" id="sys-mem">–</span><span class="stat-sub" id="sys-mem-sub"></span></div>
-  <div class="stat"><span class="stat-label">disco</span><span class="stat-value" id="sys-disk">–</span><span class="stat-sub" id="sys-disk-sub"></span></div>
-  <div class="stat"><span class="stat-label">carga</span><span class="stat-value" id="sys-load">–</span><span class="stat-sub">1 min</span></div>
-  <div class="stat"><span class="stat-label">uptime</span><span class="stat-value" id="sys-uptime">–</span><span class="stat-sub" id="sys-host"></span></div>
-</div></section>"#
-    );
+    // Duas variações em teste (escolher uma depois): faixa no topo ou card com gráficos.
+    let mut sections = String::new();
+    let strip = r#"<div class="sysbar">
+  <div class="sb-item"><span class="sb-label">cpu</span><svg class="spark" id="spark-cpu" viewBox="0 0 80 20" preserveAspectRatio="none"></svg><span class="sb-val" id="sys-cpu">–</span><span class="sb-sub" id="sys-cores"></span></div>
+  <div class="sb-item"><span class="sb-label">mem</span><svg class="spark" id="spark-mem" viewBox="0 0 80 20" preserveAspectRatio="none"></svg><span class="sb-val" id="sys-mem">–</span><span class="sb-sub" id="sys-mem-sub"></span></div>
+  <div class="sb-item"><span class="sb-label">carga</span><span class="sb-val" id="sys-load">–</span></div>
+  <span class="sb-extra"><span id="sys-extra"></span></span>
+</div>"#;
+    let card = r#"<section class="group"><h2>Sistema</h2><div class="syscard">
+  <div class="sc-row"><span class="sc-label">cpu</span><svg class="spark" id="spark-cpu" viewBox="0 0 80 20" preserveAspectRatio="none"></svg><span class="sc-val" id="sys-cpu">–</span></div>
+  <div class="sc-row"><span class="sc-label">memória</span><svg class="spark" id="spark-mem" viewBox="0 0 80 20" preserveAspectRatio="none"></svg><span class="sc-val" id="sys-mem">–</span></div>
+  <div class="sc-foot"><span id="sys-extra"></span></div>
+</div></section>"#;
+    if q.sys.as_deref() == Some("card") {
+        sections.push_str(card);
+    } else {
+        sections.push_str(strip);
+    }
+    let _ = &q.theme;
+
     for g in &order {
         let mut cards = String::new();
         for (i, svc) in groups.get(g).map(|v| v.as_slice()).unwrap_or(&[]) {

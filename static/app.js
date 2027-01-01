@@ -32,24 +32,37 @@
     return m + 'm';
   }
 
+  function drawSpark(id, hist) {
+    var el = document.getElementById(id);
+    if (!el || !hist || !hist.length) return;
+    var W = 80, H = 20, pad = 1;
+    var off = W - hist.length;
+    var y = function (v) { return H - pad - Math.round(v / 100 * (H - 2 * pad)); };
+    var d = 'M' + off + ',' + (H - pad);
+    for (var i = 0; i < hist.length; i++) {
+      var yy = y(hist[i]);
+      d += ' L' + (off + i) + ',' + yy;
+      d += ' L' + (off + i + 1) + ',' + yy;
+    }
+    d += ' L' + W + ',' + (H - pad) + ' Z';
+    el.innerHTML = '<path d="' + d + '" fill="var(--accent)" fill-opacity="0.55" stroke="var(--accent)" stroke-width="1"/>';
+  }
+
   function pollSys() {
     fetch('/api/sys', { headers: { 'Accept': 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (s) {
         if (!s) return;
         setText('sys-cpu', s.cpu_pct + '%');
-        setText('sys-cores', s.cores + ' núcleos');
+        setText('sys-cores', (s.cores || 0) + ' núcleos');
         var memPct = s.mem_total_kb > 0 ? Math.round(s.mem_used_kb / s.mem_total_kb * 100) : 0;
         setText('sys-mem', memPct + '%');
         setText('sys-mem-sub', gb(s.mem_used_kb) + ' / ' + gb(s.mem_total_kb));
         var diskPct = s.disk_total_b > 0 ? Math.round(s.disk_used_b / s.disk_total_b * 100) : 0;
-        setText('sys-disk', diskPct + '%');
-        setText('sys-disk-sub', (s.disk_used_b / 1e9).toFixed(0) + ' / ' + (s.disk_total_b / 1e9).toFixed(0) + ' GB');
         setText('sys-load', (s.load1 || 0).toFixed(2));
-        setText('sys-uptime', uptime(s.uptime_s || 0));
-        setText('sys-host', s.hostname || '');
-        var hostEl = document.getElementById('sys-host');
-        if (hostEl) hostEl.title = s.kernel || '';
+        setText('sys-extra', 'disco ' + diskPct + '% · uptime ' + uptime(s.uptime_s || 0) + ' · ' + (s.hostname || ''));
+        drawSpark('spark-cpu', s.cpu_hist);
+        drawSpark('spark-mem', s.mem_hist);
       })
       .catch(function () {});
   }

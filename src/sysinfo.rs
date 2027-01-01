@@ -18,7 +18,12 @@ pub struct SysSnapshot {
     pub disk_used_b: u64,
     pub disk_total_b: u64,
     pub temp_c: Option<i32>,
+    /// Histórico recente (últimas ~80 amostras, 0–100).
+    pub cpu_hist: Vec<u8>,
+    pub mem_hist: Vec<u8>,
 }
+
+const HIST: usize = 80;
 
 #[derive(Clone, Default)]
 pub struct SysStore(Arc<RwLock<SysSnapshot>>);
@@ -32,7 +37,24 @@ impl SysStore {
     }
     fn set(&self, s: SysSnapshot) {
         if let Ok(mut w) = self.0.write() {
-            *w = s;
+            let mut cpu_hist = std::mem::take(&mut w.cpu_hist);
+            cpu_hist.push(s.cpu_pct);
+            let cut = cpu_hist.len().saturating_sub(HIST);
+            cpu_hist.drain(0..cut);
+            let mut mem_hist = std::mem::take(&mut w.mem_hist);
+            let mem_pct = if s.mem_total_kb > 0 {
+                ((s.mem_used_kb.saturating_mul(100)) / s.mem_total_kb).min(100) as u8
+            } else {
+                0
+            };
+            mem_hist.push(mem_pct);
+            let cut = mem_hist.len().saturating_sub(HIST);
+            mem_hist.drain(0..cut);
+            *w = SysSnapshot {
+                cpu_hist,
+                mem_hist,
+                ..s
+            };
         }
     }
 }

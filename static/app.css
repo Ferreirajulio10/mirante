@@ -331,3 +331,44 @@ h1 { font-family: var(--display); font-size: 1.3rem; font-weight: 400; letter-sp
   .pxicon { width: 26px; height: 26px; }
   .foot { padding: 10px 12px 12px; }
 }
+
+/* ---------- variações da seção de sistema (sparklines) ---------- */
+.sysbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 7px 20px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--display);
+  font-size: .78rem;
+  letter-spacing: .06em;
+  overflow: hidden;
+}
+.sb-item { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.sb-label { color: var(--muted); text-transform: uppercase; letter-spacing: .14em; }
+.sb-val { color: var(--text); }
+.sb-sub { color: var(--faint); }
+.sb-extra { margin-left: auto; color: var(--muted); white-space: nowrap; }
+.spark { width: 110px; height: 26px; display: block; shape-rendering: crispEdges; background: var(--surface); border-bottom: 1px solid var(--border); }
+
+.syscard {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: 3px 3px 0 var(--shadow);
+  padding: 10px 12px;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sc-row { display: flex; align-items: center; gap: 12px; }
+.sc-label { font-family: var(--display); font-size: .78rem; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); width: 78px; }
+.sc-row .spark { flex: 1 1 auto; width: auto; height: 36px; }
+.sc-val { font-family: var(--display); font-size: 1.5rem; line-height: 1; min-width: 62px; text-align: right; }
+.sc-foot { font-family: var(--display); font-size: .75rem; color: var(--muted); letter-spacing: .05em; border-top: 1px solid var(--border); padding-top: 6px; }
+@media (max-width: 560px) {
+  .sysbar { gap: 10px; padding: 6px 12px; flex-wrap: wrap; }
+  .sb-extra { display: none; }
+  .spark { width: 60px; }
+}
