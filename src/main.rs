@@ -95,6 +95,7 @@ async fn main() {
         .route("/terminal", get(web::terminal_page))
         .route("/api/status", get(web::api_status))
         .route("/api/sys", get(web::api_sys))
+        .route("/api/sys/history", get(web::api_sys_history))
         .route("/healthz", get(web::healthz))
         .route("/favicon.svg", get(web::favicon))
         .route("/static/{*path}", get(web::static_file))

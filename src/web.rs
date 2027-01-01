@@ -1,4 +1,4 @@
-use axum::extract::{Path, Request, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
@@ -36,11 +36,32 @@ pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
         groups.entry(g).or_default().push((i, svc));
     }
 
-    // Dados do sistema em um card com gráficos de histórico (escolhido pelo Júlio).
+    // Dados do sistema: card com valores atuais e gráficos de histórico (1h/12h/24h/1w).
     let mut sections = String::from(
-        r#"<section class="group"><h2>Sistema</h2><div class="syscard">
-  <div class="sc-row"><span class="sc-label">cpu</span><svg class="spark" id="spark-cpu" viewBox="0 0 80 24" preserveAspectRatio="none"></svg><span class="sc-val" id="sys-cpu">–</span></div>
-  <div class="sc-row"><span class="sc-label">memória</span><svg class="spark" id="spark-mem" viewBox="0 0 80 24" preserveAspectRatio="none"></svg><span class="sc-val" id="sys-mem">–</span></div>
+        r#"<section class="group"><h2>Sistema</h2>
+<div class="syscard">
+  <div class="sys-top">
+    <div class="sys-kv"><span class="k">cpu</span><span class="v" id="sys-cpu">–</span></div>
+    <div class="sys-kv"><span class="k">memória</span><span class="v" id="sys-mem">–</span></div>
+    <div class="sys-kv"><span class="k">disco</span><span class="v" id="sys-disk">–</span></div>
+    <div class="sys-kv"><span class="k">carga</span><span class="v" id="sys-load">–</span></div>
+    <div class="sys-kv"><span class="k">uptime</span><span class="v" id="sys-uptime">–</span></div>
+    <div class="sys-kv"><span class="k">host</span><span class="v" id="sys-host">–</span></div>
+  </div>
+  <div class="ranges" role="group" aria-label="Período do histórico">
+    <button class="rng" data-range="1h">1h</button>
+    <button class="rng" data-range="12h">12h</button>
+    <button class="rng" data-range="24h">24h</button>
+    <button class="rng" data-range="1w">1w</button>
+  </div>
+  <div class="charts">
+    <figure><figcaption>cpu <b id="c-cpu">–</b></figcaption><svg class="chart" id="ch-cpu" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
+    <figure><figcaption>memória <b id="c-mem">–</b></figcaption><svg class="chart" id="ch-mem" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
+    <figure><figcaption>disco <b id="c-disk">–</b></figcaption><svg class="chart" id="ch-disk" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
+    <figure><figcaption>carga (1/5/15) <b id="c-load">–</b></figcaption><svg class="chart" id="ch-load" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
+    <figure><figcaption>rede rx/tx <b id="c-net">–</b></figcaption><svg class="chart" id="ch-net" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
+    <figure><figcaption>disco i/o r/w <b id="c-dio">–</b></figcaption><svg class="chart" id="ch-dio" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
+  </div>
   <div class="sc-foot"><span id="sys-extra"></span></div>
 </div></section>"#,
     );
@@ -120,6 +141,24 @@ pub async fn api_status(State(st): State<AppState>) -> impl IntoResponse {
 
 pub async fn api_sys(State(st): State<AppState>) -> impl IntoResponse {
     Json(st.sys.snapshot())
+}
+
+#[derive(serde::Deserialize)]
+pub struct HistQuery {
+    pub range: Option<String>,
+}
+
+pub async fn api_sys_history(Query(q): Query<HistQuery>) -> impl IntoResponse {
+    let secs: u64 = match q.range.as_deref() {
+        Some("12h") => 12 * 3600,
+        Some("24h") => 24 * 3600,
+        Some("1w") => 7 * 86_400,
+        _ => 3600,
+    };
+    (
+        [(header::CONTENT_TYPE, "application/json")],
+        crate::sysinfo::history_json(secs),
+    )
 }
 
 pub async fn healthz() -> &'static str {
