@@ -16,6 +16,7 @@ const XTERM_CSS: &str = include_str!("../static/vendor/xterm.css");
 const FIT_JS: &str = include_str!("../static/vendor/addon-fit.js");
 const FONT_TINY5: &[u8] = include_bytes!("../static/vendor/fonts/tiny5.ttf");
 const FONT_DOTGOTHIC: &[u8] = include_bytes!("../static/vendor/fonts/dotgothic16.ttf");
+const FONT_DEPARTURE: &[u8] = include_bytes!("../static/vendor/fonts/departure-mono.otf");
 
 pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
     let cfg = &st.cfg;
@@ -180,6 +181,7 @@ pub async fn static_file(Path(path): Path<String>) -> Response {
         "vendor/addon-fit.js" => (FIT_JS.as_bytes(), "text/javascript; charset=utf-8", "public, max-age=3600"),
         "vendor/fonts/tiny5.ttf" => (FONT_TINY5, "font/ttf", "public, max-age=3600"),
         "vendor/fonts/dotgothic16.ttf" => (FONT_DOTGOTHIC, "font/ttf", "public, max-age=3600"),
+        "vendor/fonts/departure-mono.otf" => (FONT_DEPARTURE, "font/otf", "public, max-age=3600"),
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
     (
