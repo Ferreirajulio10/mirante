@@ -17,34 +17,52 @@ const FIT_JS: &str = include_str!("../static/vendor/addon-fit.js");
 
 pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
     let cfg = &st.cfg;
-    let mut cards = String::new();
+
+    // Agrupa mantendo a ordem de aparição no config.
+    let mut order: Vec<String> = Vec::new();
+    let mut groups: std::collections::HashMap<String, Vec<(usize, &crate::config::Service)>> =
+        std::collections::HashMap::new();
     for (i, svc) in cfg.services.iter().enumerate() {
-        let icon = svc.icon.clone().unwrap_or_else(|| {
-            svc.name
-                .chars()
-                .next()
-                .unwrap_or('?')
-                .to_uppercase()
-                .to_string()
-        });
-        cards.push_str(&format!(
-            r#"<a class="card" href="{url}" target="_blank" rel="noopener">
-  <div class="card-top"><span class="badge">{icon}</span><span class="dot" id="dot-{i}" title="verificando…"></span></div>
-  <div class="card-name">{name}</div>
-  <div class="card-desc">{desc}</div>
-  <div class="card-meta" id="meta-{i}">&nbsp;</div>
+        let g = svc
+            .group
+            .clone()
+            .filter(|g| !g.trim().is_empty())
+            .unwrap_or_else(|| "Serviços".to_string());
+        if !groups.contains_key(&g) {
+            order.push(g.clone());
+        }
+        groups.entry(g).or_default().push((i, svc));
+    }
+
+    let mut sections = String::new();
+    for g in &order {
+        let mut cards = String::new();
+        for (i, svc) in groups.get(g).map(|v| v.as_slice()).unwrap_or(&[]) {
+            let icon = svc
+                .icon
+                .clone()
+                .unwrap_or_else(|| svc.name.chars().next().unwrap_or('?').to_uppercase().to_string());
+            cards.push_str(&format!(
+                r#"<a class="card" href="{url}" target="_blank" rel="noopener">
+  <span class="badge">{icon}</span>
+  <span class="info"><span class="card-name">{name}</span><span class="card-desc">{desc}</span><span class="card-meta" id="meta-{i}">&nbsp;</span></span>
+  <span class="dot" id="dot-{i}" title="verificando…"></span>
 </a>"#,
-            url = esc(&svc.url),
-            icon = esc(&icon),
-            name = esc(&svc.name),
-            desc = esc(&svc.description),
-            i = i
+                url = esc(&svc.url),
+                icon = esc(&icon),
+                name = esc(&svc.name),
+                desc = esc(&svc.description),
+                i = i
+            ));
+        }
+        sections.push_str(&format!(
+            r#"<section class="group"><h2>{title}</h2><div class="grid">{cards}</div></section>"#,
+            title = esc(g),
+            cards = cards
         ));
     }
     if cfg.services.is_empty() {
-        cards.push_str(
-            r#"<div class="empty">Nenhum serviço configurado em <code>mirante.toml</code>.</div>"#,
-        );
+        sections.push_str(r#"<div class="empty">Nenhum serviço configurado em <code>mirante.toml</code>.</div>"#);
     }
 
     let mut swatches = String::new();
@@ -64,18 +82,11 @@ pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
 
     let html = DASHBOARD_HTML
         .replace("{{TITLE}}", &esc(&cfg.server.title))
-        .replace("{{SERVICES}}", &cards)
+        .replace("{{SERVICES}}", &sections)
         .replace("{{SWATCHES}}", &swatches)
         .replace("{{THEME}}", &theme)
         .replace("{{VERSION}}", env!("CARGO_PKG_VERSION"))
-        .replace(
-            "{{TERMINAL}}",
-            if cfg.auth.user.is_some() {
-                "/terminal"
-            } else {
-                "/terminal"
-            },
-        );
+        .replace("{{TERMINAL}}", "/terminal");
     ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], html)
 }
 

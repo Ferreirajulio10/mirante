@@ -41,6 +41,9 @@ pub struct Service {
     /// Emoji ou texto curto exibido no lugar da inicial.
     #[serde(default)]
     pub icon: Option<String>,
+    /// Seção em que o serviço aparece (padrão: "Serviços").
+    #[serde(default)]
+    pub group: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Clone)]
