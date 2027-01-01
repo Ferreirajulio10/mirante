@@ -12,6 +12,11 @@
   src: url('/static/vendor/fonts/dotgothic16.ttf') format('truetype');
   font-display: swap;
 }
+@font-face {
+  font-family: 'Terminess';
+  src: url('/static/vendor/fonts/terminess.ttf') format('truetype');
+  font-display: swap;
+}
 
 :root {
   --display: 'Tiny5', 'Courier New', monospace;
@@ -271,6 +276,9 @@ body.term-body #term {
   overflow: hidden;
 }
 body.term-body #term .xterm { height: 100%; }
+body.term-body #term .xterm-viewport { scrollbar-color: var(--border) var(--term-bg); scrollbar-width: thin; }
+body.term-body #term .xterm-viewport::-webkit-scrollbar { width: 8px; }
+body.term-body #term .xterm-viewport::-webkit-scrollbar-thumb { background: var(--border); }
 
 @media (max-width: 560px) {
   .top { padding: 10px 12px; gap: 8px; }
