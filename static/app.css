@@ -29,15 +29,15 @@
   --text: #ebe5e4;
   --muted: #8c8282;
   --faint: #7d7373;
-  --accent: #c4161c;
-  --accent-soft: rgba(196, 22, 28, .16);
+  --accent: #a83f3c;
+  --accent-soft: rgba(168, 63, 60, .14);
   --ok: #78c878;
   --warn: #ffaa28;
   --bad: #d9534f;
   --shadow: #000000;
   --term-bg: #050404;
   --term-fg: #ebe5e4;
-  --term-sel: rgba(196, 22, 28, .35);
+  --term-sel: rgba(168, 63, 60, .30);
 }
 
 /* tema claro (papel) — mesma paleta do yami em modo light */
