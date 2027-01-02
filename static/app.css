@@ -315,7 +315,7 @@ body.term-body #term .xterm-viewport::-webkit-scrollbar-thumb { background: var(
 
 /* ---------- teclado extra do terminal (toque/estreito) ---------- */
 .keys { display: none; }
-@media (pointer: coarse), (max-width: 640px) {
+@media (pointer: coarse) and (hover: none) {
   .keys {
     display: flex;
     flex-wrap: wrap;
@@ -398,3 +398,11 @@ body.term-body #term .xterm-viewport::-webkit-scrollbar-thumb { background: var(
   line-height: 1.4;
 }
 .charts figure { cursor: pointer; }
+
+@media (max-width: 640px) {
+  .modal { padding: 8px; }
+  .modal-box { padding: 10px 12px 12px; gap: 8px; }
+  .modal-head { font-size: 1rem; }
+  .modal-chart { height: 170px; }
+  .modal-stats { font-size: 1rem; line-height: 1.5; }
+}
