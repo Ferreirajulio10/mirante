@@ -101,6 +101,18 @@
   function q(n) { return form.querySelector('[name="' + n + '"]'); }
   function chartBoxes() { return Array.prototype.slice.call(form.querySelectorAll('[name="chart"]')); }
 
+  function syncAuth() {
+    var on = q('auth').checked, pam = q('pam').checked;
+    q('pam').disabled = !on;
+    q('user').disabled = !on;
+    q('password').disabled = !on || pam;
+    document.getElementById('fld-pwd').hidden = pam;
+    document.getElementById('lbl-user').textContent = pam ? 'usuário do sistema (login do Linux)' : 'usuário';
+    q('user').placeholder = pam ? 'ex.: julio' : '';
+  }
+  q('auth').addEventListener('change', syncAuth);
+  q('pam').addEventListener('change', syncAuth);
+
   var tabs = Array.prototype.slice.call(document.querySelectorAll('.cfgtabs .tab'));
   function showTab(name) {
     tabs.forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.tab === name)); });
@@ -147,6 +159,7 @@
     q('pam').checked = !!c.auth_pam;
     q('user').value = c.auth_user || '';
     q('password').value = '';
+    syncAuth();
     list.innerHTML = '';
     (c.services || []).forEach(row);
   }
@@ -162,6 +175,7 @@
       user: q('user').value,
       password: q('password').value,
       pam: q('pam').checked,
+      auth: q('auth').checked,
       clear_auth: q('clear_auth').checked,
       services: Array.prototype.slice.call(list.querySelectorAll('.svc-row')).map(function (r) {
         return {

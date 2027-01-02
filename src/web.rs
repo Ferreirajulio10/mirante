@@ -234,6 +234,7 @@ pub struct ConfigForm {
     pub password: Option<String>,
     pub clear_auth: Option<bool>,
     pub pam: Option<bool>,
+    pub auth: Option<bool>,
     pub docker: Option<bool>,
     pub docker_socket: Option<String>,
     pub services: Option<Vec<crate::config::Service>>,
@@ -294,9 +295,10 @@ pub async fn api_post_config(
             .filter(|c| ["cpu", "mem", "load", "net"].contains(&c.as_str()))
             .collect();
     }
-    if f.clear_auth.unwrap_or(false) {
+    if f.clear_auth.unwrap_or(false) || f.auth == Some(false) {
         cfg.auth.user = None;
         cfg.auth.password = None;
+        cfg.auth.pam = false;
     }
     if let Some(u) = f.user {
         let u = u.trim().to_string();
@@ -336,6 +338,38 @@ pub async fn api_post_config(
             })
             .collect();
         cfg.services = clean;
+    }
+    if f.auth == Some(true) {
+        match cfg.auth.user.clone() {
+            None => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({"ok": false, "error": "informe o usuário"})),
+                );
+            }
+            Some(u) => {
+                if cfg.auth.pam {
+                    if !user_exists(&u) {
+                        return (
+                            StatusCode::BAD_REQUEST,
+                            Json(serde_json::json!({"ok": false, "error": format!("usuário '{u}' não existe no sistema")})),
+                        );
+                    }
+                    cfg.auth.password = None;
+                } else if cfg.auth.password.is_none() {
+                    return (
+                        StatusCode::BAD_REQUEST,
+                        Json(serde_json::json!({"ok": false, "error": "informe a senha"})),
+                    );
+                }
+            }
+        }
+    }
+    if cfg.auth.pam && cfg.auth.user.is_none() && f.auth != Some(false) && !f.clear_auth.unwrap_or(false) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({"ok": false, "error": "informe o usuário do sistema para o PAM"})),
+        );
     }
     match cfg.save(&st.cfg_path) {
         Ok(()) => {
@@ -425,6 +459,13 @@ pub fn esc(s: &str) -> String {
         .replace('>', "&gt;")
         .replace('"', "&quot;")
         .replace('\'', "&#39;")
+}
+
+fn user_exists(name: &str) -> bool {
+    let Ok(text) = std::fs::read_to_string("/etc/passwd") else {
+        return false;
+    };
+    text.lines().any(|l| l.split(':').next() == Some(name))
 }
 
 fn b64_decode(input: &str) -> Option<String> {
