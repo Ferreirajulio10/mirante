@@ -80,8 +80,8 @@
         <h2>Acesso</h2>
         <label class="chk"><input type="checkbox" name="auth"> exigir login (Basic Auth)</label>
         <label class="chk"><input type="checkbox" name="pam"> usar a senha do usuário do sistema (PAM, igual ao Cockpit)</label>
-        <label class="fld"><span>usuário</span><input type="text" name="user" maxlength="40" autocomplete="off"></label>
-        <label class="fld"><span>senha (só para login sem PAM)</span><input type="password" name="password" maxlength="100" autocomplete="new-password" placeholder="em branco = manter a atual"></label>
+        <label class="fld" id="fld-user"><span id="lbl-user">usuário</span><input type="text" name="user" maxlength="40" autocomplete="off"></label>
+        <label class="fld" id="fld-pwd"><span>senha (só para login sem PAM)</span><input type="password" name="password" maxlength="100" autocomplete="new-password" placeholder="em branco = manter a atual"></label>
         <label class="chk"><input type="checkbox" name="clear_auth"> remover login</label>
       </section>
 
