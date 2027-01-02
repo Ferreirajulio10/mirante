@@ -11,6 +11,8 @@ pub struct Config {
     pub services: Vec<Service>,
     #[serde(default)]
     pub terminal: Terminal,
+    #[serde(default)]
+    pub docker: Docker,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -38,6 +40,9 @@ pub struct Auth {
     pub user: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub password: Option<String>,
+    /// Usa a senha do próprio usuário do sistema (PAM via unix_chkpwd), como o Cockpit.
+    #[serde(default)]
+    pub pam: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -52,6 +57,16 @@ pub struct Service {
     /// Seção em que o serviço aparece (padrão: "Serviços").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone, Default)]
+pub struct Docker {
+    /// Mostrar o widget de contêineres do Docker.
+    #[serde(default)]
+    pub enabled: bool,
+    /// Caminho do socket do Docker.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub socket: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -118,6 +133,7 @@ impl Default for Config {
             auth: Auth::default(),
             services: Vec::new(),
             terminal: Terminal::default(),
+            docker: Docker::default(),
         }
     }
 }
@@ -156,11 +172,20 @@ impl Config {
             auth: Auth::default(),
             services: Vec::new(),
             terminal: Terminal::default(),
+            docker: Docker::default(),
         })
     }
 
     pub fn auth_enabled(&self) -> bool {
-        self.auth.user.is_some() && self.auth.password.is_some()
+        self.auth.user.is_some() && (self.auth.pam || self.auth.password.is_some())
+    }
+
+    pub fn docker_socket(&self) -> String {
+        self.docker
+            .socket
+            .clone()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "/var/run/docker.sock".to_string())
     }
 
     /// Grava a config de forma atômica (tmp + sync + rename).

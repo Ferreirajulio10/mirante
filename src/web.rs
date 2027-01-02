@@ -74,6 +74,10 @@ pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
         ));
     }
 
+    if cfg.docker.enabled {
+        sections.push_str(r#"<section class="group" id="docker-group"><h2>Contêineres</h2><div class="grid" id="docker-grid"></div><div class="docker-msg" id="docker-msg"></div></section>"#);
+    }
+
     for g in &order {
         let mut cards = String::new();
         for (i, svc) in groups.get(g).map(|v| v.as_slice()).unwrap_or(&[]) {
@@ -183,6 +187,17 @@ pub async fn api_sys_history(Query(q): Query<HistQuery>) -> impl IntoResponse {
     )
 }
 
+pub async fn api_docker(State(st): State<AppState>) -> impl IntoResponse {
+    let cfg = st.cfg();
+    if !cfg.docker.enabled {
+        return Json(serde_json::json!({"enabled": false, "available": false, "containers": []}));
+    }
+    match crate::docker::containers(&cfg.docker_socket()).await {
+        Ok(list) => Json(serde_json::json!({"enabled": true, "available": true, "containers": list})),
+        Err(e) => Json(serde_json::json!({"enabled": true, "available": false, "error": e, "containers": []})),
+    }
+}
+
 pub async fn healthz() -> &'static str {
     "ok"
 }
@@ -205,10 +220,26 @@ pub struct ConfigForm {
     pub user: Option<String>,
     pub password: Option<String>,
     pub clear_auth: Option<bool>,
+    pub pam: Option<bool>,
+    pub docker: Option<bool>,
+    pub services: Option<Vec<crate::config::Service>>,
 }
 
 pub async fn api_get_config(State(st): State<AppState>) -> impl IntoResponse {
     let cfg = st.cfg();
+    let services: Vec<serde_json::Value> = cfg
+        .services
+        .iter()
+        .map(|s| {
+            serde_json::json!({
+                "name": s.name,
+                "url": s.url,
+                "description": s.description,
+                "icon": s.icon.clone().unwrap_or_default(),
+                "group": s.group.clone().unwrap_or_default(),
+            })
+        })
+        .collect();
     Json(serde_json::json!({
         "title": cfg.server.title,
         "theme": cfg.server.theme,
@@ -216,6 +247,9 @@ pub async fn api_get_config(State(st): State<AppState>) -> impl IntoResponse {
         "charts": cfg.server.charts,
         "auth_user": cfg.auth.user.clone().unwrap_or_default(),
         "auth_enabled": cfg.auth_enabled(),
+        "auth_pam": cfg.auth.pam,
+        "docker": cfg.docker.enabled,
+        "services": services,
     }))
 }
 
@@ -258,6 +292,29 @@ pub async fn api_post_config(
         if !p.is_empty() {
             cfg.auth.password = Some(p);
         }
+    }
+    if let Some(pam) = f.pam {
+        cfg.auth.pam = pam;
+        if pam {
+            cfg.auth.password = None;
+        }
+    }
+    if let Some(d) = f.docker {
+        cfg.docker.enabled = d;
+    }
+    if let Some(list) = f.services {
+        let clean: Vec<crate::config::Service> = list
+            .into_iter()
+            .filter(|s| !s.name.trim().is_empty() && !s.url.trim().is_empty())
+            .map(|s| crate::config::Service {
+                name: s.name.trim().to_string(),
+                url: s.url.trim().to_string(),
+                description: s.description.trim().to_string(),
+                icon: s.icon.filter(|i| !i.trim().is_empty()),
+                group: s.group.filter(|g| !g.trim().is_empty()),
+            })
+            .collect();
+        cfg.services = clean;
     }
     match cfg.save(&st.cfg_path) {
         Ok(()) => {
@@ -308,20 +365,26 @@ pub async fn auth_mw(State(st): State<AppState>, req: Request, next: Next) -> Re
     if !cfg.auth_enabled() || req.uri().path() == "/healthz" {
         return next.run(req).await;
     }
-    let expected = format!(
-        "Basic {}",
-        b64(format!(
-            "{}:{}",
-            cfg.auth.user.as_deref().unwrap_or(""),
-            cfg.auth.password.as_deref().unwrap_or("")
-        )
-        .as_bytes())
-    );
     let ok = req
         .headers()
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
-        .map(|v| v == expected)
+        .and_then(|v| v.strip_prefix("Basic "))
+        .map(|enc| {
+            let decoded = b64_decode(enc).unwrap_or_default();
+            let Some((u, p)) = decoded.split_once(':') else {
+                return false;
+            };
+            let want_user = cfg.auth.user.as_deref().unwrap_or("");
+            if u != want_user {
+                return false;
+            }
+            if cfg.auth.pam {
+                pam_check(u, p)
+            } else {
+                p == cfg.auth.password.as_deref().unwrap_or("")
+            }
+        })
         .unwrap_or(false);
     if ok {
         next.run(req).await
@@ -343,30 +406,63 @@ pub fn esc(s: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-fn b64(input: &[u8]) -> String {
+fn b64_decode(input: &str) -> Option<String> {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity((input.len() + 2) / 3 * 4);
-    for chunk in input.chunks(3) {
-        let b = [
-            chunk[0],
-            *chunk.get(1).unwrap_or(&0),
-            *chunk.get(2).unwrap_or(&0),
-        ];
-        let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
-        out.push(T[((n >> 18) & 63) as usize] as char);
-        out.push(T[((n >> 12) & 63) as usize] as char);
-        out.push(if chunk.len() > 1 {
-            T[((n >> 6) & 63) as usize] as char
-        } else {
-            '='
-        });
-        out.push(if chunk.len() > 2 {
-            T[(n & 63) as usize] as char
-        } else {
-            '='
-        });
+    let mut rev = [255u8; 256];
+    for (i, c) in T.iter().enumerate() {
+        rev[*c as usize] = i as u8;
     }
-    out
+    let mut out = Vec::new();
+    let bytes: Vec<u8> = input.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
+    if bytes.is_empty() || bytes.len() % 4 != 0 {
+        return None;
+    }
+    for chunk in bytes.chunks(4) {
+        if chunk.len() < 4 {
+            break;
+        }
+        let mut n = 0u32;
+        let mut pad = 0;
+        for (i, &c) in chunk.iter().enumerate() {
+            if c == b'=' {
+                pad += 1;
+                continue;
+            }
+            let v = rev[c as usize];
+            if v == 255 {
+                return None;
+            }
+            n |= (v as u32) << (18 - 6 * i);
+        }
+        out.push(((n >> 16) & 0xff) as u8);
+        if pad < 2 {
+            out.push(((n >> 8) & 0xff) as u8);
+        }
+        if pad < 1 {
+            out.push((n & 0xff) as u8);
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// Confere a senha do usuário do sistema via unix_chkpwd (mesmo caminho do PAM).
+fn pam_check(user: &str, pass: &str) -> bool {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let Ok(mut ch) = Command::new("/sbin/unix_chkpwd")
+        .arg(user)
+        .arg("nonull")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    if let Some(mut stdin) = ch.stdin.take() {
+        let _ = stdin.write_all(pass.as_bytes());
+    }
+    matches!(ch.wait(), Ok(st) if st.success())
 }
 
 #[cfg(test)]
@@ -374,12 +470,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn base64_basico() {
-        assert_eq!(b64(b""), "");
-        assert_eq!(b64(b"f"), "Zg==");
-        assert_eq!(b64(b"fo"), "Zm8=");
-        assert_eq!(b64(b"foo"), "Zm9v");
-        assert_eq!(b64(b"user:pass"), "dXNlcjpwYXNz");
+    fn base64_decode_basico() {
+        assert_eq!(b64_decode("dXNlcjpwYXNz").as_deref(), Some("user:pass"));
+        assert_eq!(b64_decode("Zm9v").as_deref(), Some("foo"));
+        assert!(b64_decode("@@@").is_none());
     }
 
     #[test]

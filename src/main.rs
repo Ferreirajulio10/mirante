@@ -1,4 +1,5 @@
 mod config;
+mod docker;
 mod icons;
 mod probe;
 mod sysinfo;
@@ -119,6 +120,7 @@ async fn main() {
         .route("/api/status", get(web::api_status))
         .route("/api/sys", get(web::api_sys))
         .route("/api/sys/history", get(web::api_sys_history))
+        .route("/api/docker", get(web::api_docker))
         .route("/healthz", get(web::healthz))
         .route("/favicon.svg", get(web::favicon))
         .route("/static/{*path}", get(web::static_file))

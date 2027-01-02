@@ -435,3 +435,23 @@ body.term-body #term .xterm-viewport::-webkit-scrollbar-thumb { background: var(
 .cfg-actions { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
 .cfg-actions .btn { border: 1px solid var(--border); background: var(--surface); color: var(--accent); cursor: pointer; padding: 7px 14px; }
 .cfg-msg { font-family: var(--display); font-size: .78rem; color: var(--muted); }
+
+/* ---------- editor de serviços da configuração ---------- */
+.svc-list { display: flex; flex-direction: column; gap: 8px; }
+.svc-row { border: 1px solid var(--border); background: var(--surface); padding: 6px; display: flex; flex-direction: column; gap: 5px; }
+.svc-line { display: flex; gap: 6px; flex-wrap: wrap; }
+.svc-line input {
+  flex: 1 1 120px;
+  min-width: 0;
+  font-family: var(--display);
+  font-size: .85rem;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 6px 8px;
+}
+.svc-del { flex: 0 0 auto; padding: 2px 8px; }
+.svc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.svc-actions .btn, .cfg-actions .btn { cursor: pointer; }
+.docker-msg { font-family: var(--display); font-size: .78rem; color: var(--muted); padding: 6px 0; }
+.docker-card { cursor: default; }

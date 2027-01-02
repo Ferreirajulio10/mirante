@@ -264,8 +264,45 @@
       .catch(function () {});
   }
 
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  function pollDocker() {
+    var grid = document.getElementById('docker-grid');
+    if (!grid) return;
+    fetch('/api/docker', { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.enabled) return;
+        var msgEl = document.getElementById('docker-msg');
+        if (!d.available) {
+          grid.innerHTML = '';
+          if (msgEl) msgEl.textContent = 'Docker indisponível' + (d.error ? ' — ' + d.error : '');
+          return;
+        }
+        if (msgEl) msgEl.textContent = d.containers.length ? '' : 'nenhum contêiner';
+        grid.innerHTML = d.containers.map(function (c) {
+          var up = c.state === 'running';
+          var meta = up
+            ? (c.cpu ? c.cpu.toFixed(1) + '% cpu' : '') + (c.mem ? ' · ' + Math.round(c.mem / 1048576) + ' MB' : '')
+            : (c.status || c.state);
+          return '<div class="card docker-card"><span class="badge"><span class="glyph">▣</span></span>' +
+            '<span class="info"><span class="card-name">' + escHtml(c.name) + '</span>' +
+            '<span class="card-desc">' + escHtml(c.image) + '</span>' +
+            '<span class="card-meta">' + escHtml(meta) + '</span></span>' +
+            '<span class="dot ' + (up ? 'up' : 'down') + '"></span></div>';
+        }).join('');
+      })
+      .catch(function () {});
+  }
+
   pollSys();
   setInterval(pollSys, 3000);
+  pollDocker();
+  setInterval(pollDocker, 5000);
   loadHistory(currentRange);
   setInterval(function () { loadHistory(currentRange); }, 60000);
   poll();
