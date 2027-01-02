@@ -19,6 +19,7 @@ const FONT_TINY5: &[u8] = include_bytes!("../static/vendor/fonts/tiny5.ttf");
 const FONT_DOTGOTHIC: &[u8] = include_bytes!("../static/vendor/fonts/dotgothic16.ttf");
 const FONT_DEPARTURE: &[u8] = include_bytes!("../static/vendor/fonts/departure-mono.otf");
 const CONFIG_HTML: &str = include_str!("../static/config.html");
+const LOGIN_HTML: &str = include_str!("../static/login.html");
 
 pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
     let cfg = st.cfg();
@@ -308,7 +309,7 @@ pub async fn api_post_config(
     }
     if let Some(p) = f.password {
         if !p.is_empty() {
-            cfg.auth.password = Some(p);
+            cfg.auth.password = Some(crate::crypto::hash_password(&p));
         }
     }
     if let Some(pam) = f.pam {
@@ -415,12 +416,66 @@ pub async fn static_file(Path(path): Path<String>) -> Response {
         .into_response()
 }
 
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+fn get_cookie(req: &Request, name: &str) -> Option<String> {
+    for v in req.headers().get_all(header::COOKIE) {
+        let Ok(s) = v.to_str() else { continue };
+        for part in s.split(';') {
+            let part = part.trim();
+            if let Some(val) = part.strip_prefix(&format!("{name}=")) {
+                return Some(val.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn session_valid(st: &AppState, token: &str) -> bool {
+    let now = now_secs();
+    let Ok(mut map) = st.sessions.lock() else {
+        return false;
+    };
+    map.retain(|_, exp| *exp > now);
+    map.contains_key(token)
+}
+
+fn check_credentials(cfg: &crate::config::Config, user: &str, pass: &str) -> bool {
+    let want_user = cfg.auth.user.as_deref().unwrap_or("");
+    if user != want_user {
+        return false;
+    }
+    if cfg.auth.pam {
+        pam_check(user, pass)
+    } else {
+        crate::crypto::verify_password(pass, cfg.auth.password.as_deref().unwrap_or(""))
+    }
+}
+
 pub async fn auth_mw(State(st): State<AppState>, req: Request, next: Next) -> Response {
     let cfg = st.cfg();
-    if !cfg.auth_enabled() || req.uri().path() == "/healthz" {
+    let path = req.uri().path().to_string();
+    if !cfg.auth_enabled()
+        || path == "/healthz"
+        || path == "/login"
+        || path == "/api/login"
+        || path == "/favicon.svg"
+        || path.starts_with("/static/")
+    {
         return next.run(req).await;
     }
-    let ok = req
+    let cookie_ok = get_cookie(&req, "mirante_sess")
+        .map(|t| session_valid(&st, &t))
+        .unwrap_or(false);
+    if cookie_ok {
+        return next.run(req).await;
+    }
+    let basic_ok = req
         .headers()
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
@@ -430,27 +485,77 @@ pub async fn auth_mw(State(st): State<AppState>, req: Request, next: Next) -> Re
             let Some((u, p)) = decoded.split_once(':') else {
                 return false;
             };
-            let want_user = cfg.auth.user.as_deref().unwrap_or("");
-            if u != want_user {
-                return false;
-            }
-            if cfg.auth.pam {
-                pam_check(u, p)
-            } else {
-                p == cfg.auth.password.as_deref().unwrap_or("")
-            }
+            check_credentials(&cfg, u, p)
         })
         .unwrap_or(false);
-    if ok {
-        next.run(req).await
-    } else {
+    if basic_ok {
+        return next.run(req).await;
+    }
+    if path.starts_with("/api/") {
         (
             StatusCode::UNAUTHORIZED,
-            [(header::WWW_AUTHENTICATE, "Basic realm=\"mirante\"")],
-            "autenticação necessária",
+            Json(serde_json::json!({"ok": false, "error": "autenticação necessária"})),
         )
             .into_response()
+    } else {
+        let next_url = format!("/login?next={}", path.replace('%', "%25").replace('&', "%26").replace('#', "%23").replace('?', "%3F").replace('=', "%3D"));
+        axum::response::Redirect::to(&next_url).into_response()
     }
+}
+
+#[derive(serde::Deserialize)]
+pub struct LoginForm {
+    pub user: String,
+    pub password: String,
+}
+
+pub async fn login_page() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+        LOGIN_HTML
+            .replace("{{LOGO}}", &crate::icons::logo_svg("currentColor"))
+            .replace("{{VERSION}}", env!("CARGO_PKG_VERSION")),
+    )
+}
+
+pub async fn api_login(State(st): State<AppState>, Json(f): Json<LoginForm>) -> impl IntoResponse {
+    let cfg = st.cfg();
+    if !cfg.auth_enabled() {
+        return Json(serde_json::json!({"ok": true})).into_response();
+    }
+    if !check_credentials(&cfg, f.user.trim(), &f.password) {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({"ok": false, "error": "usuário ou senha inválidos"})),
+        )
+            .into_response();
+    }
+    let token = crate::crypto::random_token();
+    let max_age = 30 * 86_400u64;
+    let exp = now_secs() + max_age;
+    if let Ok(mut map) = st.sessions.lock() {
+        map.insert(token.clone(), exp);
+    }
+    let cookie = format!("mirante_sess={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={max_age}");
+    let mut resp = Json(serde_json::json!({"ok": true})).into_response();
+    if let Ok(v) = header::HeaderValue::from_str(&cookie) {
+        resp.headers_mut().insert(header::SET_COOKIE, v);
+    }
+    resp
+}
+
+pub async fn api_logout(State(st): State<AppState>, req: Request) -> impl IntoResponse {
+    if let Some(t) = get_cookie(&req, "mirante_sess") {
+        if let Ok(mut map) = st.sessions.lock() {
+            map.remove(&t);
+        }
+    }
+    let mut resp = Json(serde_json::json!({"ok": true})).into_response();
+    resp.headers_mut().insert(
+        header::SET_COOKIE,
+        header::HeaderValue::from_static("mirante_sess=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"),
+    );
+    resp
 }
 
 pub fn esc(s: &str) -> String {
@@ -530,6 +635,75 @@ fn pam_check(user: &str, pass: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn form_all_none() -> ConfigForm {
+        ConfigForm {
+            title: None,
+            theme: None,
+            system: None,
+            charts: None,
+            user: None,
+            password: None,
+            clear_auth: None,
+            pam: None,
+            auth: None,
+            docker: None,
+            docker_socket: None,
+            services: None,
+        }
+    }
+
+    fn test_state(cfg: crate::config::Config) -> AppState {
+        let path = std::env::temp_dir().join(format!("mirante_test_{}.toml", crate::crypto::random_token()));
+        AppState {
+            cfg: Arc::new(std::sync::RwLock::new(Arc::new(cfg))),
+            cfg_path: Arc::new(path),
+            status: crate::probe::StatusStore::new(0),
+            sys: crate::sysinfo::SysStore::new(),
+            sessions: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
+        }
+    }
+
+    #[tokio::test]
+    async fn config_pam_exige_usuario_do_sistema() {
+        let st = test_state(crate::config::Config::default());
+        let mut f = form_all_none();
+        f.auth = Some(true);
+        f.pam = Some(true);
+        f.user = Some("usuario_que_nao_existe_xyz".into());
+        let resp = api_post_config(State(st.clone()), Json(f)).await.into_response();
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+        assert!(!st.cfg_path.exists());
+    }
+
+    #[tokio::test]
+    async fn config_salva_senha_com_hash_e_verifica() {
+        let st = test_state(crate::config::Config::default());
+        let mut f = form_all_none();
+        f.auth = Some(true);
+        f.user = Some("julio".into());
+        f.password = Some("segredo-teste".into());
+        let resp = api_post_config(State(st.clone()), Json(f)).await.into_response();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let cfg = st.cfg();
+        let stored = cfg.auth.password.clone().unwrap();
+        assert!(stored.starts_with("pbkdf2-sha256$"));
+        assert!(crate::crypto::verify_password("segredo-teste", &stored));
+        assert!(!crate::crypto::verify_password("outra", &stored));
+        assert!(st.cfg_path.exists());
+        let _ = std::fs::remove_file(&*st.cfg_path);
+    }
+
+    #[test]
+    fn sessao_valida_expira() {
+        let st = test_state(crate::config::Config::default());
+        let tok = crate::crypto::random_token();
+        st.sessions.lock().unwrap().insert(tok.clone(), now_secs() + 60);
+        assert!(session_valid(&st, &tok));
+        assert!(!session_valid(&st, "outro"));
+        st.sessions.lock().unwrap().insert("velho".into(), now_secs() - 1);
+        assert!(!session_valid(&st, "velho"));
+    }
 
     #[test]
     fn base64_decode_basico() {

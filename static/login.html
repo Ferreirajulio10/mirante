@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="grafite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · mirante</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/static/app.css">
+<script>
+(function(){ try { var t = localStorage.getItem('mirante-theme'); if (t === 'papel' || t === 'grafite') document.documentElement.dataset.theme = t; } catch(e){} })();
+</script>
+</head>
+<body class="login-body">
+<main class="login-box">
+  <div class="brand">{{LOGO}}<h1>mirante</h1></div>
+  <form id="lf">
+    <label class="fld"><span>usuário</span><input type="text" name="user" autocomplete="username" autocapitalize="none" required></label>
+    <label class="fld"><span>senha</span><input type="password" name="password" autocomplete="current-password" required></label>
+    <div class="cfg-actions">
+      <button type="submit" class="btn">entrar</button>
+      <span id="le" class="cfg-msg"></span>
+    </div>
+  </form>
+</main>
+<footer class="foot">mirante {{VERSION}} · GPL-3.0-or-later</footer>
+<script>
+(function () {
+  var f = document.getElementById('lf');
+  var e = document.getElementById('le');
+  var next = '/';
+  try {
+    var n = new URLSearchParams(location.search).get('next');
+    if (n && n.charAt(0) === '/' && n.indexOf('//') !== 0) next = n;
+  } catch (x) {}
+  f.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    e.textContent = 'verificando…';
+    fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user: f.user.value, password: f.password.value })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (r && r.ok) { location.href = next; }
+        else { e.textContent = (r && r.error) || 'não foi possível entrar'; }
+      })
+      .catch(function () { e.textContent = 'falha de rede'; });
+  });
+})();
+</script>
+</body>
+</html>

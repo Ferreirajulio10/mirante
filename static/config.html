@@ -13,7 +13,7 @@
 <body>
 <header class="top">
   <div class="brand">{{LOGO}}<h1>configuração</h1></div>
-  <div class="tools"><a class="btn" href="/">← Painel</a></div>
+  <div class="tools"><a class="btn" id="logout" href="#" hidden>sair</a> <a class="btn" href="/">← Painel</a></div>
 </header>
 <main class="group">
   <div class="syscard cfgcard">
@@ -149,6 +149,7 @@
   }
 
   function fill(c) {
+    document.getElementById('logout').hidden = !c.auth_enabled;
     q('title').value = c.title || '';
     q('theme').value = c.theme === 'papel' ? 'papel' : 'grafite';
     q('system').checked = !!c.system;
@@ -234,6 +235,11 @@
           });
         });
     }).catch(function () { out.textContent = 'falha no teste'; });
+  });
+
+  document.getElementById('logout').addEventListener('click', function (ev) {
+    ev.preventDefault();
+    fetch('/api/logout', { method: 'POST' }).then(function () { location.href = '/login'; });
   });
 
   form.addEventListener('submit', function (ev) {

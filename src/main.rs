@@ -1,4 +1,5 @@
 mod config;
+mod crypto;
 mod docker;
 mod icons;
 mod probe;
@@ -7,7 +8,7 @@ mod term;
 mod themes;
 mod web;
 
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{middleware, Router};
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
@@ -22,6 +23,7 @@ pub struct AppState {
     pub cfg_path: Arc<PathBuf>,
     pub status: StatusStore,
     pub sys: SysStore,
+    pub sessions: Arc<std::sync::Mutex<std::collections::HashMap<String, u64>>>,
 }
 
 impl AppState {
@@ -110,12 +112,16 @@ async fn main() {
         cfg_path: Arc::new(cfg_path),
         status,
         sys,
+        sessions: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
     };
 
     let app = Router::new()
         .route("/", get(web::dashboard))
         .route("/terminal", get(web::terminal_page))
         .route("/config", get(web::config_page))
+        .route("/login", get(web::login_page))
+        .route("/api/login", post(web::api_login))
+        .route("/api/logout", post(web::api_logout))
         .route("/api/config", get(web::api_get_config).post(web::api_post_config))
         .route("/api/status", get(web::api_status))
         .route("/api/sys", get(web::api_sys))
