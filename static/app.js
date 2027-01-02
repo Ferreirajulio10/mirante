@@ -218,6 +218,11 @@
         setText('sys-mem', memPct + '%');
         var diskPct = s.disk_total_b > 0 ? Math.round(s.disk_used_b / s.disk_total_b * 100) : 0;
         setText('sys-disk', diskPct + '%');
+        if (s.disk_total_b > 0) {
+          var freeGb = (s.disk_total_b - s.disk_used_b) / 1e9;
+          var totalGb = s.disk_total_b / 1e9;
+          setText('sys-disk-sub', freeGb.toFixed(0) + ' GB livres de ' + totalGb.toFixed(0));
+        }
         var l = s.load || [0, 0, 0];
         setText('sys-load', l[0].toFixed(2));
         setText('sys-extra', 'uptime ' + uptime(s.uptime_s || 0) + ' · ' + (s.hostname || ''));

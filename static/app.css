@@ -160,6 +160,7 @@ h1 { font-family: var(--display); font-size: 1.3rem; font-weight: 400; letter-sp
 .sys-kv { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .sys-kv .k { font-family: var(--display); font-size: .68rem; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); }
 .sys-kv .v { font-family: var(--display); font-size: 1.5rem; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sys-kv .s { font-family: var(--display); font-size: .74rem; color: var(--muted); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sys-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ranges { display: flex; gap: 6px; }
 .rng {

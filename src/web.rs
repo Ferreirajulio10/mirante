@@ -44,7 +44,7 @@ pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
   <div class="sys-top">
     <div class="sys-kv"><span class="k">cpu</span><span class="v" id="sys-cpu">–</span></div>
     <div class="sys-kv"><span class="k">memória</span><span class="v" id="sys-mem">–</span></div>
-    <div class="sys-kv"><span class="k">disco</span><span class="v" id="sys-disk">–</span></div>
+    <div class="sys-kv"><span class="k">disco</span><span class="v" id="sys-disk">–</span><span class="s" id="sys-disk-sub"></span></div>
     <div class="sys-kv"><span class="k">carga</span><span class="v" id="sys-load">–</span></div>
   </div>
   <div class="sys-bar">
