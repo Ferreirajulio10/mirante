@@ -81,6 +81,7 @@ async fn main() {
 
     let status = StatusStore::new(cfg.services.len());
     probe::spawn_probe(cfg.services.clone(), cfg.server.probe_secs, status.clone());
+    probe::spawn_uptime_logger(status.clone());
     let sys = SysStore::new();
     sysinfo::spawn_sampler(sys.clone(), 3);
 

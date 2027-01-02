@@ -135,7 +135,21 @@ pub async fn terminal_page() -> impl IntoResponse {
 }
 
 pub async fn api_status(State(st): State<AppState>) -> impl IntoResponse {
-    Json(st.status.snapshot())
+    let mut arr = st.status.snapshot();
+    let remote: Vec<bool> = st
+        .cfg
+        .services
+        .iter()
+        .map(|s| s.url.contains("://"))
+        .collect();
+    let up = crate::probe::uptime_stats(&remote);
+    for (i, st) in arr.iter_mut().enumerate() {
+        if let Some((p24, p7)) = up.get(i) {
+            st.up24 = *p24;
+            st.up7 = *p7;
+        }
+    }
+    Json(arr)
 }
 
 pub async fn api_sys(State(st): State<AppState>) -> impl IntoResponse {

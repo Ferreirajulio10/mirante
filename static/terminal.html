@@ -17,6 +17,23 @@
   <div class="tools"><a class="btn" href="/">← Painel</a></div>
 </header>
 <div class="term-wrap"><div id="term" aria-label="Terminal"></div></div>
+<div class="keys" id="keys" aria-label="Teclas especiais">
+  <button type="button" data-k="ctrl-c" title="Ctrl+C">^C</button>
+  <button type="button" data-k="ctrl-d" title="Ctrl+D">^D</button>
+  <button type="button" data-k="ctrl-l" title="Ctrl+L">^L</button>
+  <button type="button" data-k="ctrl-z" title="Ctrl+Z">^Z</button>
+  <button type="button" data-k="esc" title="Esc">Esc</button>
+  <button type="button" data-k="tab" title="Tab">Tab</button>
+  <button type="button" data-k="left" title="Seta esquerda">←</button>
+  <button type="button" data-k="up" title="Seta cima">↑</button>
+  <button type="button" data-k="down" title="Seta baixo">↓</button>
+  <button type="button" data-k="right" title="Seta direita">→</button>
+  <button type="button" data-k="pipe" title="Pipe">|</button>
+  <button type="button" data-k="tilde" title="Til">~</button>
+  <button type="button" data-k="slash" title="Barra">/</button>
+  <button type="button" data-k="dash" title="Hífen">-</button>
+  <button type="button" data-k="ctrl" id="k-ctrl" title="Ctrl (para a próxima tecla)">Ctrl</button>
+</div>
 <script src="/static/vendor/xterm.js"></script>
 <script src="/static/vendor/addon-fit.js"></script>
 <script>
@@ -63,7 +80,38 @@
   };
   ws.onclose = function(){ term.write('\r\n\x1b[33m[conexão encerrada]\x1b[0m\r\n'); };
   ws.onerror = function(){ term.write('\r\n\x1b[31m[erro na conexão]\x1b[0m\r\n'); };
-  term.onData(function(d){ if (ws && ws.readyState === 1) ws.send(JSON.stringify({t:'i', d: d})); });
+  var ctrlArmed = false;
+  function setCtrl(on) {
+    ctrlArmed = on;
+    var b = document.getElementById('k-ctrl');
+    if (b) b.setAttribute('aria-pressed', String(on));
+  }
+  function sendData(d) {
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({t:'i', d: d}));
+  }
+  term.onData(function(d){
+    if (ctrlArmed && d.length === 1) {
+      var code = d.toUpperCase().charCodeAt(0);
+      if (code >= 64 && code <= 95) d = String.fromCharCode(code - 64);
+      setCtrl(false);
+    }
+    sendData(d);
+  });
+  var KEYMAP = {
+    'ctrl-c': '\x03', 'ctrl-d': '\x04', 'ctrl-l': '\x0c', 'ctrl-z': '\x1a',
+    'esc': '\x1b', 'tab': '\t', 'up': '\x1b[A', 'down': '\x1b[B',
+    'left': '\x1b[D', 'right': '\x1b[C', 'pipe': '|', 'tilde': '~', 'slash': '/', 'dash': '-'
+  };
+  document.querySelectorAll('#keys button').forEach(function (b) {
+    b.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      var k = b.dataset.k;
+      if (k === 'ctrl') { setCtrl(!ctrlArmed); term.focus(); return; }
+      var seq = KEYMAP[k];
+      if (seq) sendData(seq);
+      if (k !== 'ctrl') term.focus();
+    });
+  });
 
   var vvTimer = null;
   function onViewportChange() {
