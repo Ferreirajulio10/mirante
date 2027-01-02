@@ -38,12 +38,16 @@
   var fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
   term.open(document.getElementById('term'));
-  function refit() {
+  var lastCols = 0, lastRows = 0;
+  function refit(force) {
     if (!document.getElementById('term').clientWidth) return;
     fit.fit();
+    if (!force && term.cols === lastCols && term.rows === lastRows) return;
+    lastCols = term.cols;
+    lastRows = term.rows;
     sendResize();
   }
-  refit();
+  refit(true);
 
   var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   var ws;
@@ -52,7 +56,7 @@
   }
   ws = new WebSocket(proto + '//' + location.host + '/ws/term?cols=' + term.cols + '&rows=' + term.rows);
   ws.binaryType = 'arraybuffer';
-  ws.onopen = function(){ refit(); term.focus(); };
+  ws.onopen = function(){ refit(true); term.focus(); };
   ws.onmessage = function(ev){
     if (ev.data instanceof ArrayBuffer) term.write(new Uint8Array(ev.data));
     else term.write(ev.data);
@@ -61,6 +65,7 @@
   ws.onerror = function(){ term.write('\r\n\x1b[31m[erro na conexão]\x1b[0m\r\n'); };
   term.onData(function(d){ if (ws && ws.readyState === 1) ws.send(JSON.stringify({t:'i', d: d})); });
 
+  var vvTimer = null;
   function onViewportChange() {
     var want = fontSize();
     if (term.options.fontSize !== want) term.options.fontSize = want;
@@ -69,8 +74,10 @@
   window.addEventListener('resize', onViewportChange);
   window.addEventListener('orientationchange', function(){ setTimeout(onViewportChange, 250); });
   if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', function(){ setTimeout(refit, 50); });
-    window.visualViewport.addEventListener('scroll', function(){ setTimeout(refit, 50); });
+    window.visualViewport.addEventListener('resize', function(){
+      if (vvTimer) clearTimeout(vvTimer);
+      vvTimer = setTimeout(function(){ refit(); }, 150);
+    });
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ setTimeout(onViewportChange, 30); });
   document.getElementById('term').addEventListener('click', function(){ term.focus(); });
