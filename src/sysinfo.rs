@@ -21,6 +21,7 @@ pub struct SysSnapshot {
     pub mem_cache_kb: u64,
     pub disk_used_b: u64,
     pub disk_total_b: u64,
+    pub disk_avail_b: u64,
     pub disk_r_bps: u64,
     pub disk_w_bps: u64,
     pub net_rx_bps: u64,
@@ -360,9 +361,10 @@ fn collect(cpu: Option<((u64, u64), (u64, u64))>) -> SysSnapshot {
         s.mem_cache_kb = buffers + cached;
     }
 
-    if let Some((total, free)) = disk_statvfs("/") {
+    if let Some((total, used, avail)) = disk_statvfs("/") {
         s.disk_total_b = total;
-        s.disk_used_b = total.saturating_sub(free);
+        s.disk_used_b = used;
+        s.disk_avail_b = avail;
     }
 
     s.temp_c = thermal();
@@ -428,7 +430,8 @@ fn io_bytes() -> Option<(u64, u64)> {
     Some((r, w))
 }
 
-fn disk_statvfs(path: &str) -> Option<(u64, u64)> {
+/// (total, usado, disponível) em bytes. "Usado" não conta os blocos reservados.
+fn disk_statvfs(path: &str) -> Option<(u64, u64, u64)> {
     use std::ffi::CString;
     let c = CString::new(path).ok()?;
     unsafe {
@@ -436,9 +439,11 @@ fn disk_statvfs(path: &str) -> Option<(u64, u64)> {
         if libc::statvfs(c.as_ptr(), &mut st) != 0 {
             return None;
         }
-        let total = (st.f_blocks as u64).saturating_mul(st.f_frsize as u64);
-        let free = (st.f_bavail as u64).saturating_mul(st.f_frsize as u64);
-        Some((total, free))
+        let fr = st.f_frsize as u64;
+        let total = (st.f_blocks as u64).saturating_mul(fr);
+        let free = (st.f_bfree as u64).saturating_mul(fr);
+        let avail = (st.f_bavail as u64).saturating_mul(fr);
+        Some((total, total.saturating_sub(free), avail))
     }
 }
 

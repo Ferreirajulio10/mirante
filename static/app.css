@@ -407,3 +407,31 @@ body.term-body #term .xterm-viewport::-webkit-scrollbar-thumb { background: var(
   .modal-chart { height: 170px; }
   .modal-stats { font-size: 1rem; line-height: 1.5; }
 }
+
+/* ---------- página de configuração ---------- */
+.cfgcard { max-width: 640px; margin: 12px auto; }
+.cfgcard form { display: flex; flex-direction: column; gap: 10px; }
+.cfgcard h2 {
+  font-family: var(--display);
+  font-size: .82rem;
+  text-transform: uppercase;
+  letter-spacing: .2em;
+  color: var(--accent);
+  margin: 8px 0 2px;
+}
+.fld { display: flex; flex-direction: column; gap: 4px; font-family: var(--display); font-size: .78rem; color: var(--muted); letter-spacing: .06em; }
+.fld input, .fld select {
+  font-family: var(--display);
+  font-size: .95rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 7px 9px;
+  letter-spacing: .02em;
+}
+.chk { display: flex; align-items: center; gap: 8px; font-size: .85rem; }
+.chk input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
+.chk-row { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.cfg-actions { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.cfg-actions .btn { border: 1px solid var(--border); background: var(--surface); color: var(--accent); cursor: pointer; padding: 7px 14px; }
+.cfg-msg { font-family: var(--display); font-size: .78rem; color: var(--muted); }

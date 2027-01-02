@@ -9,7 +9,7 @@ mod web;
 use axum::routing::get;
 use axum::{middleware, Router};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 use config::Config;
 use probe::StatusStore;
@@ -17,9 +17,19 @@ use sysinfo::SysStore;
 
 #[derive(Clone)]
 pub struct AppState {
-    pub cfg: Arc<Config>,
+    pub cfg: Arc<RwLock<Arc<Config>>>,
+    pub cfg_path: Arc<PathBuf>,
     pub status: StatusStore,
     pub sys: SysStore,
+}
+
+impl AppState {
+    pub fn cfg(&self) -> Arc<Config> {
+        self.cfg
+            .read()
+            .map(|c| c.clone())
+            .unwrap_or_else(|_| Arc::new(Config::default()))
+    }
 }
 
 fn usage() {
@@ -77,6 +87,15 @@ async fn main() {
         cfg.server.bind = b;
     }
     let bind = cfg.server.bind.clone();
+    let cfg_path = config_path.clone().unwrap_or_else(|| {
+        let local = PathBuf::from("mirante.toml");
+        if local.exists() {
+            local
+        } else {
+            let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
+            PathBuf::from(home).join(".config/mirante/mirante.toml")
+        }
+    });
     let cfg = Arc::new(cfg);
 
     let status = StatusStore::new(cfg.services.len());
@@ -86,7 +105,8 @@ async fn main() {
     sysinfo::spawn_sampler(sys.clone(), 3);
 
     let state = AppState {
-        cfg: cfg.clone(),
+        cfg: Arc::new(RwLock::new(cfg.clone())),
+        cfg_path: Arc::new(cfg_path),
         status,
         sys,
     };
@@ -94,6 +114,8 @@ async fn main() {
     let app = Router::new()
         .route("/", get(web::dashboard))
         .route("/terminal", get(web::terminal_page))
+        .route("/config", get(web::config_page))
+        .route("/api/config", get(web::api_get_config).post(web::api_post_config))
         .route("/api/status", get(web::api_status))
         .route("/api/sys", get(web::api_sys))
         .route("/api/sys/history", get(web::api_sys_history))

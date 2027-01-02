@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="grafite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configuração · mirante</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/static/app.css">
+<script>
+(function(){ try { var t = localStorage.getItem('mirante-theme'); if (t === 'papel' || t === 'grafite') document.documentElement.dataset.theme = t; } catch(e){} })();
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">{{LOGO}}<h1>configuração</h1></div>
+  <div class="tools"><a class="btn" href="/">← Painel</a></div>
+</header>
+<main class="group">
+  <div class="syscard cfgcard">
+    <form id="cfg" autocomplete="off">
+      <h2>Geral</h2>
+      <label class="fld"><span>título do painel</span><input type="text" name="title" maxlength="40"></label>
+      <label class="fld"><span>tema padrão</span>
+        <select name="theme">
+          <option value="grafite">escuro</option>
+          <option value="papel">claro</option>
+        </select>
+      </label>
+
+      <h2>Widgets</h2>
+      <label class="chk"><input type="checkbox" name="system"> card de sistema (métricas e gráficos)</label>
+      <div class="chk-row">
+        <label class="chk"><input type="checkbox" name="chart" value="cpu"> cpu</label>
+        <label class="chk"><input type="checkbox" name="chart" value="mem"> memória</label>
+        <label class="chk"><input type="checkbox" name="chart" value="load"> carga</label>
+        <label class="chk"><input type="checkbox" name="chart" value="net"> rede</label>
+      </div>
+
+      <h2>Acesso</h2>
+      <label class="chk"><input type="checkbox" name="auth"> exigir login (Basic Auth)</label>
+      <label class="fld"><span>usuário</span><input type="text" name="user" maxlength="40" autocomplete="off"></label>
+      <label class="fld"><span>senha</span><input type="password" name="password" maxlength="100" autocomplete="new-password" placeholder="em branco = manter a atual"></label>
+      <label class="chk"><input type="checkbox" name="clear_auth"> remover login</label>
+
+      <div class="cfg-actions">
+        <button type="submit" class="btn">salvar</button>
+        <span id="msg" class="cfg-msg"></span>
+      </div>
+    </form>
+  </div>
+</main>
+<footer class="foot">mirante {{VERSION}} · GPL-3.0-or-later</footer>
+<script>
+(function () {
+  var form = document.getElementById('cfg');
+  var msg = document.getElementById('msg');
+  function q(name) { return form.querySelector('[name="' + name + '"]'); }
+  function chartBoxes() { return Array.prototype.slice.call(form.querySelectorAll('[name="chart"]')); }
+
+  function fill(c) {
+    q('title').value = c.title || '';
+    q('theme').value = c.theme === 'papel' ? 'papel' : 'grafite';
+    q('system').checked = !!c.system;
+    chartBoxes().forEach(function (b) { b.checked = (c.charts || []).indexOf(b.value) >= 0; });
+    q('auth').checked = !!c.auth_enabled;
+    q('user').value = c.auth_user || '';
+    q('password').value = '';
+  }
+
+  fetch('/api/config', { headers: { 'Accept': 'application/json' } })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (c) { if (c) fill(c); })
+    .catch(function () { msg.textContent = 'falha ao carregar'; });
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var payload = {
+      title: q('title').value,
+      theme: q('theme').value,
+      system: q('system').checked,
+      charts: chartBoxes().filter(function (b) { return b.checked; }).map(function (b) { return b.value; }),
+      user: q('user').value,
+      password: q('password').value,
+      clear_auth: q('clear_auth').checked
+    };
+    msg.textContent = 'salvando…';
+    fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        msg.textContent = r && r.ok ? 'salvo.' : ('erro: ' + (r && r.error || 'desconhecido'));
+        if (r && r.ok) setTimeout(function () { location.href = '/'; }, 400);
+      })
+      .catch(function () { msg.textContent = 'falha ao salvar'; });
+  });
+})();
+</script>
+</body>
+</html>

@@ -46,15 +46,16 @@ async fn handle(socket: WebSocket, state: AppState, p: TermParams) {
         }
     };
 
-    let mut cmd = CommandBuilder::new(&state.cfg.terminal.shell);
-    if std::path::Path::new(&state.cfg.terminal.shell)
+    let cfg = state.cfg();
+    let mut cmd = CommandBuilder::new(&cfg.terminal.shell);
+    if std::path::Path::new(&cfg.terminal.shell)
         .file_name()
         .map(|n| n == "bash" || n == "zsh")
         .unwrap_or(false)
     {
         cmd.arg("-l");
     }
-    if let Some(cwd) = &state.cfg.terminal.cwd {
+    if let Some(cwd) = &cfg.terminal.cwd {
         cmd.cwd(cwd);
     } else if let Ok(home) = std::env::var("HOME") {
         cmd.cwd(home);

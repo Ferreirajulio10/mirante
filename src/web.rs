@@ -5,6 +5,7 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 
 use crate::themes::THEMES;
+use std::sync::Arc;
 use crate::AppState;
 
 const DASHBOARD_HTML: &str = include_str!("../static/dashboard.html");
@@ -17,9 +18,10 @@ const FIT_JS: &str = include_str!("../static/vendor/addon-fit.js");
 const FONT_TINY5: &[u8] = include_bytes!("../static/vendor/fonts/tiny5.ttf");
 const FONT_DOTGOTHIC: &[u8] = include_bytes!("../static/vendor/fonts/dotgothic16.ttf");
 const FONT_DEPARTURE: &[u8] = include_bytes!("../static/vendor/fonts/departure-mono.otf");
+const CONFIG_HTML: &str = include_str!("../static/config.html");
 
 pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
-    let cfg = &st.cfg;
+    let cfg = st.cfg();
 
     // Agrupa mantendo a ordem de aparição no config.
     let mut order: Vec<String> = Vec::new();
@@ -37,9 +39,20 @@ pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
         groups.entry(g).or_default().push((i, svc));
     }
 
-    // Dados do sistema: valores atuais + 4 gráficos de histórico (cpu, memória, carga, rede).
-    let mut sections = String::from(
-        r#"<section class="group"><h2>Sistema</h2>
+    // Dados do sistema (se ligado nas configurações): valores + gráficos escolhidos.
+    let mut sections = String::new();
+    if cfg.server.system {
+        let mut figs = String::new();
+        let all = [("cpu", "cpu", "c-cpu", "ch-cpu"), ("mem", "memória", "c-mem", "ch-mem"), ("load", "carga", "c-load", "ch-load"), ("net", "rede", "c-net", "ch-net")];
+        for (key, label, bid, sid) in all {
+            if cfg.server.charts.iter().any(|c| c == key) {
+                figs.push_str(&format!(
+                    r#"<figure><figcaption><span>{label}</span><b id="{bid}">–</b></figcaption><svg class="chart" id="{sid}" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>"#
+                ));
+            }
+        }
+        sections.push_str(&format!(
+            r#"<section class="group"><h2>Sistema</h2>
 <div class="syscard">
   <div class="sys-top">
     <div class="sys-kv"><span class="k">cpu</span><span class="v" id="sys-cpu">–</span></div>
@@ -56,14 +69,10 @@ pub async fn dashboard(State(st): State<AppState>) -> impl IntoResponse {
     </div>
     <span class="sc-foot" id="sys-extra"></span>
   </div>
-  <div class="charts">
-    <figure><figcaption><span>cpu</span><b id="c-cpu">–</b></figcaption><svg class="chart" id="ch-cpu" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
-    <figure><figcaption><span>memória</span><b id="c-mem">–</b></figcaption><svg class="chart" id="ch-mem" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
-    <figure><figcaption><span>carga</span><b id="c-load">–</b></figcaption><svg class="chart" id="ch-load" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
-    <figure><figcaption><span>rede</span><b id="c-net">–</b></figcaption><svg class="chart" id="ch-net" viewBox="0 0 80 24" preserveAspectRatio="none"></svg></figure>
-  </div>
-</div></section>"#,
-    );
+  <div class="charts">{figs}</div>
+</div></section>"#
+        ));
+    }
 
     for g in &order {
         let mut cards = String::new();
@@ -136,8 +145,8 @@ pub async fn terminal_page() -> impl IntoResponse {
 
 pub async fn api_status(State(st): State<AppState>) -> impl IntoResponse {
     let mut arr = st.status.snapshot();
-    let remote: Vec<bool> = st
-        .cfg
+    let cfg = st.cfg();
+    let remote: Vec<bool> = cfg
         .services
         .iter()
         .map(|s| s.url.contains("://"))
@@ -178,6 +187,92 @@ pub async fn healthz() -> &'static str {
     "ok"
 }
 
+pub async fn config_page() -> impl IntoResponse {
+    (
+        [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+        CONFIG_HTML
+            .replace("{{LOGO}}", &crate::icons::logo_svg("currentColor"))
+            .replace("{{VERSION}}", env!("CARGO_PKG_VERSION")),
+    )
+}
+
+#[derive(serde::Deserialize)]
+pub struct ConfigForm {
+    pub title: Option<String>,
+    pub theme: Option<String>,
+    pub system: Option<bool>,
+    pub charts: Option<Vec<String>>,
+    pub user: Option<String>,
+    pub password: Option<String>,
+    pub clear_auth: Option<bool>,
+}
+
+pub async fn api_get_config(State(st): State<AppState>) -> impl IntoResponse {
+    let cfg = st.cfg();
+    Json(serde_json::json!({
+        "title": cfg.server.title,
+        "theme": cfg.server.theme,
+        "system": cfg.server.system,
+        "charts": cfg.server.charts,
+        "auth_user": cfg.auth.user.clone().unwrap_or_default(),
+        "auth_enabled": cfg.auth_enabled(),
+    }))
+}
+
+pub async fn api_post_config(
+    State(st): State<AppState>,
+    Json(f): Json<ConfigForm>,
+) -> impl IntoResponse {
+    let mut cfg = (*st.cfg()).clone();
+    if let Some(t) = f.title {
+        let t = t.trim().to_string();
+        if !t.is_empty() {
+            cfg.server.title = t;
+        }
+    }
+    if let Some(t) = f.theme {
+        if crate::themes::is_valid(&t) {
+            cfg.server.theme = t;
+        }
+    }
+    if let Some(s) = f.system {
+        cfg.server.system = s;
+    }
+    if let Some(ch) = f.charts {
+        cfg.server.charts = ch
+            .into_iter()
+            .filter(|c| ["cpu", "mem", "load", "net"].contains(&c.as_str()))
+            .collect();
+    }
+    if f.clear_auth.unwrap_or(false) {
+        cfg.auth.user = None;
+        cfg.auth.password = None;
+    }
+    if let Some(u) = f.user {
+        let u = u.trim().to_string();
+        if !u.is_empty() {
+            cfg.auth.user = Some(u);
+        }
+    }
+    if let Some(p) = f.password {
+        if !p.is_empty() {
+            cfg.auth.password = Some(p);
+        }
+    }
+    match cfg.save(&st.cfg_path) {
+        Ok(()) => {
+            if let Ok(mut w) = st.cfg.write() {
+                *w = Arc::new(cfg);
+            }
+            (StatusCode::OK, Json(serde_json::json!({"ok": true})))
+        }
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"ok": false, "error": e})),
+        ),
+    }
+}
+
 pub async fn favicon() -> impl IntoResponse {
     (
         [(header::CONTENT_TYPE, "image/svg+xml")],
@@ -209,15 +304,16 @@ pub async fn static_file(Path(path): Path<String>) -> Response {
 }
 
 pub async fn auth_mw(State(st): State<AppState>, req: Request, next: Next) -> Response {
-    if !st.cfg.auth_enabled() || req.uri().path() == "/healthz" {
+    let cfg = st.cfg();
+    if !cfg.auth_enabled() || req.uri().path() == "/healthz" {
         return next.run(req).await;
     }
     let expected = format!(
         "Basic {}",
         b64(format!(
             "{}:{}",
-            st.cfg.auth.user.as_deref().unwrap_or(""),
-            st.cfg.auth.password.as_deref().unwrap_or("")
+            cfg.auth.user.as_deref().unwrap_or(""),
+            cfg.auth.password.as_deref().unwrap_or("")
         )
         .as_bytes())
     );
