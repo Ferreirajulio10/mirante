@@ -478,3 +478,4 @@ body.term-body #term .xterm-viewport::-webkit-scrollbar-thumb { background: var(
 .login-box { width: min(360px, 92vw); background: var(--panel); border: 1px solid var(--border); box-shadow: 4px 4px 0 var(--shadow); padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; }
 .login-box .brand { justify-content: center; }
 .login-box form { display: flex; flex-direction: column; gap: 10px; }
+.login-body .foot { position: fixed; left: 0; right: 0; bottom: 4px; margin-top: 0; max-width: none; }
