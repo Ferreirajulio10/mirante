@@ -155,6 +155,7 @@ fn append_history(s: &SysSnapshot, ts: u64) {
         .open(&path)
     {
         let _ = f.write_all(line.as_bytes());
+        let _ = f.sync_data();
     }
     trim_history(&path, 15000);
 }

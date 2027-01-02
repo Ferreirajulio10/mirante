@@ -2,10 +2,12 @@
 Description=mirante — painel de serviços e terminal web
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
-ExecStart=%h/.local/bin/mirante --config %h/.config/mirante/mirante.toml
+ExecStart=%h/bin/mirante-start.sh
 Restart=on-failure
 RestartSec=3
 
