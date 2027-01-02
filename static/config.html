@@ -17,40 +17,73 @@
 </header>
 <main class="group">
   <div class="syscard cfgcard">
+    <div class="cfgtabs" role="tablist">
+      <button type="button" class="tab" data-tab="geral">geral</button>
+      <button type="button" class="tab" data-tab="widgets">widgets</button>
+      <button type="button" class="tab" data-tab="servicos">serviços</button>
+      <button type="button" class="tab" data-tab="docker">docker</button>
+      <button type="button" class="tab" data-tab="acesso">acesso</button>
+    </div>
     <form id="cfg" autocomplete="off">
-      <h2>Geral</h2>
-      <label class="fld"><span>título do painel</span><input type="text" name="title" maxlength="40"></label>
-      <label class="fld"><span>tema padrão</span>
-        <select name="theme">
-          <option value="grafite">escuro</option>
-          <option value="papel">claro</option>
-        </select>
-      </label>
+      <section data-pane="geral">
+        <h2>Geral</h2>
+        <label class="fld"><span>título do painel</span><input type="text" name="title" maxlength="40"></label>
+        <label class="fld"><span>tema padrão</span>
+          <select name="theme">
+            <option value="grafite">escuro</option>
+            <option value="papel">claro</option>
+          </select>
+        </label>
+      </section>
 
-      <h2>Widgets</h2>
-      <label class="chk"><input type="checkbox" name="system"> card de sistema (métricas e gráficos)</label>
-      <div class="chk-row">
-        <label class="chk"><input type="checkbox" name="chart" value="cpu"> cpu</label>
-        <label class="chk"><input type="checkbox" name="chart" value="mem"> memória</label>
-        <label class="chk"><input type="checkbox" name="chart" value="load"> carga</label>
-        <label class="chk"><input type="checkbox" name="chart" value="net"> rede</label>
-      </div>
-      <label class="chk"><input type="checkbox" name="docker"> widget de contêineres (Docker)</label>
+      <section data-pane="widgets" hidden>
+        <h2>Widgets</h2>
+        <label class="chk"><input type="checkbox" name="system"> card de sistema (métricas e gráficos)</label>
+        <div class="chk-row">
+          <label class="chk"><input type="checkbox" name="chart" value="cpu"> cpu</label>
+          <label class="chk"><input type="checkbox" name="chart" value="mem"> memória</label>
+          <label class="chk"><input type="checkbox" name="chart" value="load"> carga</label>
+          <label class="chk"><input type="checkbox" name="chart" value="net"> rede</label>
+        </div>
+      </section>
 
-      <h2>Serviços</h2>
-      <div id="svc-list" class="svc-list"></div>
-      <div class="svc-actions">
-        <button type="button" class="btn" id="svc-add">+ serviço</button>
-        <button type="button" class="btn" id="svc-hermes">+ Hermes</button>
-        <button type="button" class="btn" id="svc-terminal">+ Terminal</button>
-      </div>
+      <section data-pane="servicos" hidden>
+        <h2>Serviços</h2>
+        <p class="hint">a ordem aqui é a ordem dos cards. ícone: nome de um desenho (diamond, terminal, server, globe, cpu, disk, folder, shield, link, bolt, monitor) ou um texto/emoji.</p>
+        <div id="svc-list" class="svc-list"></div>
+        <div class="svc-actions">
+          <button type="button" class="btn" id="svc-add">+ serviço</button>
+          <button type="button" class="btn" id="svc-hermes">+ Hermes</button>
+          <button type="button" class="btn" id="svc-terminal">+ Terminal</button>
+        </div>
+        <datalist id="dl-icon">
+          <option value="diamond"></option><option value="terminal"></option><option value="server"></option>
+          <option value="globe"></option><option value="cpu"></option><option value="disk"></option>
+          <option value="folder"></option><option value="shield"></option><option value="link"></option>
+          <option value="bolt"></option><option value="monitor"></option>
+        </datalist>
+        <datalist id="dl-containers"></datalist>
+      </section>
 
-      <h2>Acesso</h2>
-      <label class="chk"><input type="checkbox" name="auth"> exigir login (Basic Auth)</label>
-      <label class="chk"><input type="checkbox" name="pam"> usar a senha do usuário do sistema (PAM, igual ao Cockpit)</label>
-      <label class="fld"><span>usuário</span><input type="text" name="user" maxlength="40" autocomplete="off"></label>
-      <label class="fld"><span>senha (só para login sem PAM)</span><input type="password" name="password" maxlength="100" autocomplete="new-password" placeholder="em branco = manter a atual"></label>
-      <label class="chk"><input type="checkbox" name="clear_auth"> remover login</label>
+      <section data-pane="docker" hidden>
+        <h2>Docker</h2>
+        <label class="chk"><input type="checkbox" name="docker"> mostrar widget de contêineres</label>
+        <label class="fld"><span>socket do Docker</span><input type="text" name="docker_socket" placeholder="/var/run/docker.sock" maxlength="200"></label>
+        <div class="svc-actions">
+          <button type="button" class="btn" id="docker-test">testar conexão</button>
+        </div>
+        <div id="docker-test-result" class="docker-msg"></div>
+        <ul id="docker-containers" class="docker-list"></ul>
+      </section>
+
+      <section data-pane="acesso" hidden>
+        <h2>Acesso</h2>
+        <label class="chk"><input type="checkbox" name="auth"> exigir login (Basic Auth)</label>
+        <label class="chk"><input type="checkbox" name="pam"> usar a senha do usuário do sistema (PAM, igual ao Cockpit)</label>
+        <label class="fld"><span>usuário</span><input type="text" name="user" maxlength="40" autocomplete="off"></label>
+        <label class="fld"><span>senha (só para login sem PAM)</span><input type="password" name="password" maxlength="100" autocomplete="new-password" placeholder="em branco = manter a atual"></label>
+        <label class="chk"><input type="checkbox" name="clear_auth"> remover login</label>
+      </section>
 
       <div class="cfg-actions">
         <button type="submit" class="btn">salvar</button>
@@ -65,8 +98,17 @@
   var form = document.getElementById('cfg');
   var msg = document.getElementById('msg');
   var list = document.getElementById('svc-list');
-  function q(name) { return form.querySelector('[name="' + name + '"]'); }
+  function q(n) { return form.querySelector('[name="' + n + '"]'); }
   function chartBoxes() { return Array.prototype.slice.call(form.querySelectorAll('[name="chart"]')); }
+
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.cfgtabs .tab'));
+  function showTab(name) {
+    tabs.forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.tab === name)); });
+    document.querySelectorAll('#cfg section[data-pane]').forEach(function (p) { p.hidden = p.dataset.pane !== name; });
+    try { history.replaceState(null, '', '#' + name); } catch (e) {}
+  }
+  tabs.forEach(function (t) { t.addEventListener('click', function () { showTab(t.dataset.tab); }); });
+  showTab((location.hash || '#geral').slice(1));
 
   function row(svc) {
     var d = document.createElement('div');
@@ -74,17 +116,24 @@
     d.innerHTML =
       '<div class="svc-line"><input data-f="name" placeholder="nome" maxlength="40">' +
       '<input data-f="url" placeholder="url (https://… ou /terminal)" maxlength="300">' +
+      '<button type="button" class="btn svc-up" title="subir">↑</button>' +
+      '<button type="button" class="btn svc-down" title="descer">↓</button>' +
       '<button type="button" class="btn svc-del" title="remover">✕</button></div>' +
       '<div class="svc-line"><input data-f="description" placeholder="descrição" maxlength="80">' +
-      '<input data-f="icon" placeholder="ícone (diamond, terminal, server…)" maxlength="30">' +
-      '<input data-f="group" placeholder="seção (Serviços)" maxlength="30"></div>';
+      '<input data-f="icon" list="dl-icon" placeholder="ícone" maxlength="30">' +
+      '<input data-f="group" placeholder="seção (Serviços)" maxlength="30">' +
+      '<input data-f="container" list="dl-containers" placeholder="contêiner docker (opcional)" maxlength="80"></div>';
     d.querySelector('[data-f="name"]').value = svc.name || '';
     d.querySelector('[data-f="url"]').value = svc.url || '';
     d.querySelector('[data-f="description"]').value = svc.description || '';
     d.querySelector('[data-f="icon"]').value = svc.icon || '';
     d.querySelector('[data-f="group"]').value = svc.group || '';
+    d.querySelector('[data-f="container"]').value = svc.container || '';
     d.querySelector('.svc-del').addEventListener('click', function () { d.remove(); });
+    d.querySelector('.svc-up').addEventListener('click', function () { if (d.previousElementSibling) list.insertBefore(d, d.previousElementSibling); });
+    d.querySelector('.svc-down').addEventListener('click', function () { if (d.nextElementSibling) list.insertBefore(d.nextElementSibling, d); });
     list.appendChild(d);
+    return d;
   }
 
   function fill(c) {
@@ -93,12 +142,46 @@
     q('system').checked = !!c.system;
     chartBoxes().forEach(function (b) { b.checked = (c.charts || []).indexOf(b.value) >= 0; });
     q('docker').checked = !!c.docker;
+    q('docker_socket').value = c.docker_socket || '';
     q('auth').checked = !!c.auth_enabled;
     q('pam').checked = !!c.auth_pam;
     q('user').value = c.auth_user || '';
     q('password').value = '';
     list.innerHTML = '';
     (c.services || []).forEach(row);
+  }
+
+  function payload() {
+    return {
+      title: q('title').value,
+      theme: q('theme').value,
+      system: q('system').checked,
+      charts: chartBoxes().filter(function (b) { return b.checked; }).map(function (b) { return b.value; }),
+      docker: q('docker').checked,
+      docker_socket: q('docker_socket').value,
+      user: q('user').value,
+      password: q('password').value,
+      pam: q('pam').checked,
+      clear_auth: q('clear_auth').checked,
+      services: Array.prototype.slice.call(list.querySelectorAll('.svc-row')).map(function (r) {
+        return {
+          name: r.querySelector('[data-f="name"]').value,
+          url: r.querySelector('[data-f="url"]').value,
+          description: r.querySelector('[data-f="description"]').value,
+          icon: r.querySelector('[data-f="icon"]').value,
+          group: r.querySelector('[data-f="group"]').value,
+          container: r.querySelector('[data-f="container"]').value
+        };
+      })
+    };
+  }
+
+  function save() {
+    return fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload())
+    }).then(function (r) { return r.json(); });
   }
 
   document.getElementById('svc-add').addEventListener('click', function () { row({}); });
@@ -114,41 +197,38 @@
     .then(function (c) { if (c) fill(c); })
     .catch(function () { msg.textContent = 'falha ao carregar'; });
 
+  document.getElementById('docker-test').addEventListener('click', function () {
+    var out = document.getElementById('docker-test-result');
+    var ul = document.getElementById('docker-containers');
+    out.textContent = 'salvando e testando…';
+    ul.innerHTML = '';
+    save().then(function (r) {
+      if (!r || !r.ok) { out.textContent = 'erro ao salvar: ' + (r && r.error); return; }
+      return fetch('/api/docker', { headers: { 'Accept': 'application/json' } })
+        .then(function (x) { return x.json(); })
+        .then(function (d) {
+          if (!d.enabled) { out.textContent = 'widget desligado — marque a caixa para testar'; return; }
+          if (!d.available) { out.textContent = 'Docker indisponível — ' + (d.error || ''); return; }
+          out.textContent = 'Docker ok — ' + d.containers.length + ' contêiner(es)';
+          var dl = document.getElementById('dl-containers');
+          dl.innerHTML = '';
+          d.containers.forEach(function (c) {
+            var opt = document.createElement('option'); opt.value = c.name; dl.appendChild(opt);
+            var li = document.createElement('li');
+            li.textContent = c.name + ' — ' + c.state + (c.state === 'running' ? ' · ' + (c.cpu || 0).toFixed(1) + '% cpu · ' + Math.round((c.mem || 0) / 1048576) + ' MB' : '');
+            ul.appendChild(li);
+          });
+        });
+    }).catch(function () { out.textContent = 'falha no teste'; });
+  });
+
   form.addEventListener('submit', function (ev) {
     ev.preventDefault();
-    var services = Array.prototype.slice.call(list.querySelectorAll('.svc-row')).map(function (r) {
-      return {
-        name: r.querySelector('[data-f="name"]').value,
-        url: r.querySelector('[data-f="url"]').value,
-        description: r.querySelector('[data-f="description"]').value,
-        icon: r.querySelector('[data-f="icon"]').value,
-        group: r.querySelector('[data-f="group"]').value
-      };
-    });
-    var payload = {
-      title: q('title').value,
-      theme: q('theme').value,
-      system: q('system').checked,
-      charts: chartBoxes().filter(function (b) { return b.checked; }).map(function (b) { return b.value; }),
-      docker: q('docker').checked,
-      user: q('user').value,
-      password: q('password').value,
-      pam: q('pam').checked,
-      clear_auth: q('clear_auth').checked,
-      services: services
-    };
     msg.textContent = 'salvando…';
-    fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    })
-      .then(function (r) { return r.json(); })
-      .then(function (r) {
-        msg.textContent = r && r.ok ? 'salvo.' : ('erro: ' + (r && r.error || 'desconhecido'));
-        if (r && r.ok) setTimeout(function () { location.href = '/'; }, 500);
-      })
-      .catch(function () { msg.textContent = 'falha ao salvar'; });
+    save().then(function (r) {
+      msg.textContent = r && r.ok ? 'salvo.' : ('erro: ' + (r && r.error || 'desconhecido'));
+      if (r && r.ok) setTimeout(function () { location.href = '/'; }, 500);
+    }).catch(function () { msg.textContent = 'falha ao salvar'; });
   });
 })();
 </script>

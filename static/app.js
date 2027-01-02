@@ -249,6 +249,14 @@
           dot.classList.toggle('down', st.up === false);
           var u = pct(st.up24);
           var ut = u ? ' · ' + u + ' 24h' : '';
+          if (st.container_state) {
+            var run = st.container_state === 'running';
+            dot.classList.toggle('up', run);
+            dot.classList.toggle('down', !run);
+            dot.title = 'contêiner ' + st.container_state;
+            if (meta) meta.textContent = 'contêiner ' + st.container_state + ut;
+            return;
+          }
           if (st.up === true) {
             dot.title = 'online';
             if (meta) meta.textContent = (st.ms != null ? 'online · ' + st.ms + ' ms' : 'online') + ut;

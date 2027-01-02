@@ -455,3 +455,20 @@ body.term-body #term .xterm-viewport::-webkit-scrollbar-thumb { background: var(
 .svc-actions .btn, .cfg-actions .btn { cursor: pointer; }
 .docker-msg { font-family: var(--display); font-size: .78rem; color: var(--muted); padding: 6px 0; }
 .docker-card { cursor: default; }
+
+/* ---------- abas da configuração ---------- */
+.cfgtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+.cfgtabs .tab {
+  font-family: var(--display);
+  font-size: .82rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.cfgtabs .tab[aria-selected="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.hint { font-family: var(--display); font-size: .72rem; color: var(--muted); margin: 0 0 4px; line-height: 1.4; }
+.docker-list { margin: 6px 0 0; padding-left: 18px; font-family: var(--display); font-size: .8rem; color: var(--text); }

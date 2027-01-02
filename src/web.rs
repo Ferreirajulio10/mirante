@@ -162,6 +162,19 @@ pub async fn api_status(State(st): State<AppState>) -> impl IntoResponse {
             st.up7 = *p7;
         }
     }
+    if cfg.docker.enabled && cfg.services.iter().any(|s| s.container.is_some()) {
+        if let Ok(list) = crate::docker::containers(&cfg.docker_socket()).await {
+            for (i, svc) in cfg.services.iter().enumerate() {
+                if let Some(cn) = &svc.container {
+                    if let Some(c) = list.iter().find(|c| c["name"].as_str() == Some(cn.as_str())) {
+                        if let Some(x) = arr.get_mut(i) {
+                            x.container_state = c["state"].as_str().map(|s| s.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
     Json(arr)
 }
 
@@ -222,6 +235,7 @@ pub struct ConfigForm {
     pub clear_auth: Option<bool>,
     pub pam: Option<bool>,
     pub docker: Option<bool>,
+    pub docker_socket: Option<String>,
     pub services: Option<Vec<crate::config::Service>>,
 }
 
@@ -237,6 +251,7 @@ pub async fn api_get_config(State(st): State<AppState>) -> impl IntoResponse {
                 "description": s.description,
                 "icon": s.icon.clone().unwrap_or_default(),
                 "group": s.group.clone().unwrap_or_default(),
+                "container": s.container.clone().unwrap_or_default(),
             })
         })
         .collect();
@@ -249,6 +264,7 @@ pub async fn api_get_config(State(st): State<AppState>) -> impl IntoResponse {
         "auth_enabled": cfg.auth_enabled(),
         "auth_pam": cfg.auth.pam,
         "docker": cfg.docker.enabled,
+        "docker_socket": cfg.docker_socket(),
         "services": services,
     }))
 }
@@ -302,6 +318,10 @@ pub async fn api_post_config(
     if let Some(d) = f.docker {
         cfg.docker.enabled = d;
     }
+    if let Some(sock) = f.docker_socket {
+        let sock = sock.trim().to_string();
+        cfg.docker.socket = if sock.is_empty() { None } else { Some(sock) };
+    }
     if let Some(list) = f.services {
         let clean: Vec<crate::config::Service> = list
             .into_iter()
@@ -312,6 +332,7 @@ pub async fn api_post_config(
                 description: s.description.trim().to_string(),
                 icon: s.icon.filter(|i| !i.trim().is_empty()),
                 group: s.group.filter(|g| !g.trim().is_empty()),
+                container: s.container.filter(|c| !c.trim().is_empty()),
             })
             .collect();
         cfg.services = clean;

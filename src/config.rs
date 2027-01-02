@@ -57,6 +57,9 @@ pub struct Service {
     /// Seção em que o serviço aparece (padrão: "Serviços").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
+    /// Nome do contêiner Docker associado (mostra o estado no card).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub container: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone, Default)]

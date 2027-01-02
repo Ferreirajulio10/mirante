@@ -15,6 +15,9 @@ pub struct ServiceStatus {
     /// Disponibilidade no período (0–100), quando há histórico.
     pub up24: Option<f32>,
     pub up7: Option<f32>,
+    /// Estado do contêiner Docker associado, quando houver.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub container_state: Option<String>,
 }
 
 #[derive(Clone)]
@@ -209,6 +212,7 @@ pub async fn probe(url: &str) -> ServiceStatus {
             .map(|d| d.as_secs()),
         up24: None,
         up7: None,
+        container_state: None,
     }
 }
 
